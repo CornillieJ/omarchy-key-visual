@@ -128,12 +128,12 @@ Item {
   readonly property bool ready: !!keymap && !!layout && !keyCountError && !loadError
 
   // ------------------------------------------------------------- styling
-  readonly property color background: Color.menu.background
-  readonly property color foreground: Color.menu.text
-  readonly property color border: Color.menu.border
+  readonly property color background: Commons.Color.menu.background
+  readonly property color foreground: Commons.Color.menu.text
+  readonly property color border: Commons.Color.menu.border
   readonly property var borderSpec: Border.surfaceSpec("menu", "border", border, Math.max(1, Style.space(2)))
-  readonly property color scrim: Color.menu.scrim
-  readonly property color accent: Color.accent
+  readonly property color scrim: Commons.Color.menu.scrim
+  readonly property color accent: Commons.Color.accent
   readonly property string fontFamily: Style.font.menuFamily
   readonly property int cornerRadius: Style.cornerRadius
   readonly property int pad: Style.spacing.panelPadding
@@ -348,7 +348,7 @@ Item {
     var theme = {}
     for (var k in root.themeColors) theme[k] = root.themeColors[k]
     if (!theme.accent) theme.accent = String(root.accent)
-    if (!theme.background) theme.background = String(Color.background)
+    if (!theme.background) theme.background = String(Commons.Color.background)
     var colors = Model.assignColors(combos, theme)
     root.comboColors = colors.combos
     root.modColors = colors.mods
@@ -1365,7 +1365,7 @@ Item {
               width: parent.width
               horizontalAlignment: Text.AlignHCenter
               text: root.loadError || root.keyCountError ? "󰌐" : (root.loading ? "󰔟" : "󰌌")
-              color: root.loadError || root.keyCountError ? Color.urgent : root.accent
+              color: root.loadError || root.keyCountError ? Commons.Color.urgent : root.accent
               font.family: root.fontFamily
               font.pixelSize: Style.font.displayLarge * 1.6
             }
@@ -1413,7 +1413,7 @@ Item {
             height: (root.mode === "trainer" ? trainerColumn.implicitHeight : detailColumn.implicitHeight) + Style.spacing.xxl * 2
             radius: Math.max(root.cornerRadius, Style.space(5))
             readonly property string tint: root.mode === "trainer" ? (root.trainerState === "right" ? String(root.themeColors.green || root.accent)
-                                                                       : root.trainerState === "wrong" ? String(Color.urgent) : String(root.accent))
+                                                                       : root.trainerState === "wrong" ? String(Commons.Color.urgent) : String(root.accent))
               : !root.selection ? String(root.foreground)
               : root.selection.mods < 0 ? String(root.accent)
               : root.selection.binds.length ? (root.comboColors[root.selection.mods] || String(root.accent)) : String(root.foreground)
