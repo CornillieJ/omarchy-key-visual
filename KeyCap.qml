@@ -18,6 +18,8 @@ Item {
   property string fontFamily: ""
   property int previewMask: -1
   property string modTint: ""
+  // Trainer mode: no bind colours, so the board gives nothing away.
+  property bool plain: false
   property bool selected: false
   property bool faded: false
   property bool hovered: mouse.containsMouse
@@ -32,11 +34,12 @@ Item {
   readonly property bool modLit: modTint.length > 0
   readonly property string primary: {
     if (modLit) return modTint
+    if (plain) return selected && combos.length ? (comboColors[combos[0]] || "") : ""
     if (previewing) return previewHit ? (comboColors[previewMask] || "") : ""
     return combos.length ? (comboColors[combos[0]] || "") : ""
   }
   readonly property bool isKey: info.kind === "key"
-  readonly property bool isFree: !!info.free && !previewing && !modLit
+  readonly property bool isFree: !!info.free && !previewing && !modLit && !plain
   readonly property bool lit: selected || modLit
   readonly property real dim: modLit ? 1 : (faded || (previewing && !previewHit) ? 0.22 : (info.dimmed ? 0.45 : 1))
 
@@ -144,7 +147,7 @@ Item {
 
   Row {
     id: stripes
-    visible: cap.combos.length > 0 && !cap.previewing
+    visible: cap.combos.length > 0 && !cap.previewing && !cap.plain
     anchors.bottom: parent.bottom
     anchors.bottomMargin: cap.unit * 0.08
     anchors.horizontalCenter: parent.horizontalCenter

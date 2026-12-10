@@ -47,10 +47,23 @@ Item {
   property var modColors: ({})
   property var modHighlight: ({})
   property var modDownAt: ({})
-  property bool searching: false
+  // "" | "search" | "unmapped" | "trainer"
+  property string mode: ""
+  readonly property bool searching: mode === "search"
+  readonly property bool listMode: mode === "search" || mode === "unmapped"
+  property var stockBinds: []
+  property var trainerPool: []
+  property var trainerQuestion: null
+  property string trainerState: ""
+  property string trainerNote: ""
+  property bool trainerMissed: false
+  property int trainerScore: 0
+  property int trainerAsked: 0
+  property var trainerHistory: []
+  property string lastTapText: ""
+  property real lastSlashAt: 0
   property string searchText: ""
   property int listCursor: -1
-  property real lastSlashAt: 0
   readonly property bool showBothTwins: savedState.twinMode === "both"
   property var allCombos: []
   property int heldMods: 0
@@ -117,7 +130,7 @@ Item {
     root.selection = null
     root.hoverPosition = -1
     root.choosingLayout = false
-    root.searching = false
+    root.mode = ""
     root.modDownAt = ({})
     root.modHighlight = ({})
     Quickshell.execDetached([root.helper, "enter"])
@@ -126,6 +139,7 @@ Item {
     themeFile.reload()
     bindsProc.running = true
     osLayoutProc.running = true
+    if (!root.stockBinds.length) stockProc.running = true
     if (!root.layoutIds.length) layoutsProc.running = true
     root.pickBoard()
     Qt.callLater(function() { keyCatcher.forceActiveFocus() })
@@ -149,7 +163,7 @@ Item {
 
   // While searching or picking a keyboard, Esc belongs to the window, so
   // Hyprland switches to the mode where only SUPER+Q closes.
-  readonly property bool escapeInside: root.searching || root.choosingLayout
+  readonly property bool escapeInside: root.mode !== "" || root.choosingLayout
   onEscapeInsideChanged: if (root.opened) Quickshell.execDetached(root.escapeInside ? [root.helper, "enter", "inner"] : [root.helper, "enter"])
 
   Component.onDestruction: if (root.opened) Quickshell.execDetached([root.helper, "leave"])
@@ -300,7 +314,7 @@ Item {
   }
 
   function rebuildList() {
-    if (root.searching) return
+    if (root.mode !== "") return
     if (root.selection) { root.rebuildKeyList(); return }
     var rows = []
     var filter = root.heldMods
@@ -359,7 +373,7 @@ Item {
   }
 
   function clearSelection() {
-    if (root.searching) { root.stopSearch(false); return }
+    if (root.mode !== "") { root.stopMode(false); return }
     if (!root.selection) return
     root.selection = null
     root.rebuildList()
@@ -454,17 +468,139 @@ Item {
   // ---------------------------------------------------------------- search
 
   function startSearch() {
-    root.searching = true
+    root.mode = "search"
     root.searchText = ""
     root.selection = null
     root.refreshSearch()
   }
 
-  function stopSearch(keepSelection) {
-    root.searching = false
+  function stopMode(keepSelection) {
+    root.mode = ""
+    trainerTimer.stop()
     if (!keepSelection) root.selection = null
     root.rebuildList()
     root.updateModHighlight()
+  }
+
+  // Points the board at one bind: switches to its layer, lights its key.
+  function selectBind(bind, extra) {
+    var found = root.keymap ? Model.locateKey(root.keymap, root.visibleLayers, root.layerIndex, bind.key, bind.code, bind.mods) : null
+    if (found && found.layer !== root.layerIndex) root.layerIndex = found.layer
+    var info = found ? found.info : null
+    var parts = root.comboParts(bind, info)
+    var sel = { key: bind.key, target: info || { key: bind.key, code: bind.code, mods: 0, label: Model.keyLabel(bind.key) },
+                label: info && (root.keymap.standard || info.mods) ? info.label : Model.keyLabel(bind.key),
+                mods: bind.mods, positions: found ? found.positions : [], binds: [bind], onBoard: !!found,
+                combo: parts.combo, alias: parts.alias, twin: null, note: "" }
+    for (var k in extra || {}) sel[k] = extra[k]
+    root.selection = sel
+    root.updateModHighlight()
+  }
+
+  // ------------------------------------------------------------ not mapped
+
+  function startUnmapped() {
+    root.mode = "unmapped"
+    root.selection = null
+    var list = Model.unmappedStock(root.stockBinds, root.binds)
+    var rows = [{ type: "header", text: strings.t("unmappedHeader").arg(list.length) },
+                { type: "empty", text: strings.t("unmappedHint") }]
+    list.forEach(function(u) {
+      var b = u.bind
+      var found = root.keymap ? Model.locateKey(root.keymap, root.visibleLayers, root.layerIndex, b.key, b.code, b.mods) : null
+      var parts = root.comboParts(b, found ? found.info : null)
+      rows.push({ type: "bind", bind: b, stock: true, takenBy: u.takenBy, key: b.key, code: b.code, mods: b.mods,
+                  position: found ? found.positions[0] : -1, layer: found ? found.layer : -1, combo: parts.combo,
+                  alias: u.takenBy.length ? strings.t("takenBy").arg(u.takenBy[0].description) : strings.t("comboFree"),
+                  description: b.description })
+    })
+    if (!list.length) rows.push({ type: "empty", text: strings.t("allMapped") })
+    root.listRows = rows
+    root.listCursor = list.length ? 2 : -1
+    root.showCursor()
+  }
+
+  // --------------------------------------------------------------- trainer
+
+  function startTrainer() {
+    root.trainerPool = Model.trainerPool(root.binds, root.keymap, root.visibleLayers)
+    if (!root.trainerPool.length) return
+    root.mode = "trainer"
+    root.trainerScore = 0
+    root.trainerAsked = 0
+    root.trainerHistory = []
+    root.listRows = [{ type: "header", text: strings.t("trainerHistory") }, { type: "empty", text: strings.t("trainerHint") }]
+    root.nextQuestion()
+  }
+
+  function nextQuestion() {
+    trainerTimer.stop()
+    var pool = root.trainerPool
+    var q = pool[Math.floor(Math.random() * pool.length)]
+    if (pool.length > 1 && root.trainerQuestion && q.description === root.trainerQuestion.description)
+      q = pool[(pool.indexOf(q) + 1) % pool.length]
+    root.trainerQuestion = q
+    root.trainerState = "ask"
+    root.trainerNote = ""
+    root.trainerMissed = false
+    root.trainerAsked++
+    root.selection = null
+    root.updateModHighlight()
+  }
+
+  function trainerLog(result) {
+    var q = root.trainerQuestion
+    var found = root.keymap ? Model.locateKey(root.keymap, root.visibleLayers, root.layerIndex, q.key, q.code, q.mods) : null
+    var parts = root.comboParts(q, found ? found.info : null)
+    var history = [{ type: "bind", bind: q, key: q.key, code: q.code, mods: q.mods, position: -1, combo: parts.combo,
+                     alias: strings.t(result), description: q.description }].concat(root.trainerHistory).slice(0, 40)
+    root.trainerHistory = history
+    root.listRows = [{ type: "header", text: strings.t("trainerHistory") }].concat(history)
+  }
+
+  function trainerPress(key, mods, code) {
+    var q = root.trainerQuestion
+    if (!q || root.trainerState === "right") return
+    var res = Model.resolvePress(root.keymap, root.visibleLayers, root.layerIndex, key, code, mods, mods, false, false)
+    var target = res ? res.found.info : { key: key, code: code }
+    if (Model.answers(root.binds, q, target, mods)) {
+      if (root.trainerState !== "shown") {
+        if (!root.trainerMissed) root.trainerScore++
+        root.trainerLog(root.trainerMissed ? "resultLate" : "resultRight")
+      }
+      root.trainerState = "right"
+      var hit = Model.findBinds(root.binds, target, mods).filter(function(b) { return b.description === q.description })[0] || q
+      root.selectBind(hit)
+      trainerTimer.restart()
+      return
+    }
+    var did = Model.findBinds(root.binds, target, mods)
+    var combo = root.comboParts({ mods: mods, key: target.key }, res ? res.found.info : null).combo
+    root.trainerMissed = true
+    root.trainerState = "wrong"
+    root.trainerNote = did.length ? strings.t("trainerWrong").arg(combo).arg(did[0].description) : strings.t("trainerNothing").arg(combo)
+  }
+
+  function trainerKey(event, mods) {
+    var k = event.key
+    if (k === Qt.Key_Escape) { root.stopMode(false); return }
+    if ((k === Qt.Key_Return || k === Qt.Key_Enter) && !mods) {
+      if (root.trainerState === "shown" || root.trainerState === "right") { root.nextQuestion(); return }
+      root.trainerLog("resultShown")
+      root.trainerState = "shown"
+      root.selectBind(root.trainerQuestion)
+      return
+    }
+    if (k === Qt.Key_Tab && !mods) { root.stepLayer(1); return }
+    if (k === Qt.Key_Backtab || (k === Qt.Key_Tab && mods === Model.MOD_SHIFT)) { root.stepLayer(-1); return }
+    if (event.isAutoRepeat) return
+    root.trainerPress(Model.canonicalFromQt(event.key, event.nativeScanCode), mods, event.nativeScanCode)
+  }
+
+  Timer {
+    id: trainerTimer
+    interval: 900
+    onTriggered: if (root.mode === "trainer") root.nextQuestion()
   }
 
   onSearchTextChanged: if (root.searching) root.refreshSearch()
@@ -487,13 +623,8 @@ Item {
   function showCursor() {
     var row = root.listRows[root.listCursor]
     if (!row || row.type !== "bind") { root.selection = null; root.updateModHighlight(); return }
-    if (row.layer >= 0 && row.layer !== root.layerIndex) root.layerIndex = row.layer
-    var info = row.position >= 0 ? root.keys[row.position] : null
-    var target = info || { key: row.key, code: row.code, mods: 0, label: Model.keyLabel(row.key) }
-    root.selection = { key: row.key, target: target, label: info && (root.keymap.standard || info.mods) ? info.label : Model.keyLabel(row.key),
-                       mods: row.mods, positions: row.position >= 0 ? [row.position] : [], binds: [row.bind], onBoard: row.position >= 0,
-                       combo: row.combo, alias: row.alias, twin: null }
-    root.updateModHighlight()
+    if (row.stock) root.selectBind(row.bind, { binds: row.takenBy, alias: "", note: strings.t("stockNote").arg(row.bind.description) })
+    else root.selectBind(row.bind)
     var index = root.listCursor
     Qt.callLater(function() { bindList.positionViewAtIndex(index, ListView.Contain) })
   }
@@ -508,24 +639,24 @@ Item {
     root.showCursor()
   }
 
-  function searchKey(event, mods) {
+  function listKey(event, mods) {
     var k = event.key
-    if (k === Qt.Key_Escape) root.stopSearch(false)
+    if (k === Qt.Key_Escape) root.stopMode(false)
     else if (k === Qt.Key_Down || (k === Qt.Key_Tab && !mods)) root.moveCursor(1)
     else if (k === Qt.Key_Up || k === Qt.Key_Backtab) root.moveCursor(-1)
     else if (k === Qt.Key_PageDown) root.moveCursor(10)
     else if (k === Qt.Key_PageUp) root.moveCursor(-10)
-    else if (k === Qt.Key_Return || k === Qt.Key_Enter) { if (root.selection) root.stopSearch(true) }
+    else if (k === Qt.Key_Return || k === Qt.Key_Enter) { if (root.selection && root.searching) root.stopMode(true) }
     else if (k === Qt.Key_Backspace) {
-      if (root.searchText) root.searchText = root.searchText.slice(0, -1)
-      else root.stopSearch(false)
+      if (root.searchText && root.searching) root.searchText = root.searchText.slice(0, -1)
+      else root.stopMode(false)
     }
-    else if (!(mods & (Model.MOD_CTRL | Model.MOD_ALT | Model.MOD_SUPER)) && event.text && event.text.length === 1 && event.text.charCodeAt(0) >= 32)
+    else if (root.searching && !(mods & (Model.MOD_CTRL | Model.MOD_ALT | Model.MOD_SUPER)) && event.text && event.text.length === 1 && event.text.charCodeAt(0) >= 32)
       root.searchText += event.text
   }
 
   function scrollToSelection() {
-    if (!root.selection || root.searching) return
+    if (!root.selection || root.mode !== "") return
     for (var i = 0; i < root.listRows.length; i++) {
       var r = root.listRows[i]
       if (r.type === "bind" && root.isPicked(r.bind)) {
@@ -567,11 +698,22 @@ Item {
       root.heldMods = root.heldFrom(event, true)
       return
     }
-    if (root.searching) { root.searchKey(event, mods); return }
+    if (root.listMode) { root.listKey(event, mods); return }
+    if (root.mode === "trainer") { root.trainerKey(event, mods); return }
     if (event.key === Qt.Key_Escape && !mods) { root.dismiss(); return }
-    if (event.text === "/" && !event.isAutoRepeat && !(mods & (Model.MOD_CTRL | Model.MOD_ALT | Model.MOD_SUPER))) {
+    // Tapping /, t or u twice quickly opens search, the trainer or the not
+    // mapped list. The first tap is still an ordinary lookup.
+    var tap = event.text
+    if ((tap === "/" || tap === "t" || tap === "u") && !event.isAutoRepeat && !(mods & (Model.MOD_CTRL | Model.MOD_ALT | Model.MOD_SUPER))) {
       var now = Date.now()
-      if (now - root.lastSlashAt < 450) { root.lastSlashAt = 0; root.startSearch(); return }
+      if (tap === root.lastTapText && now - root.lastSlashAt < 450) {
+        root.lastTapText = ""
+        if (tap === "/") root.startSearch()
+        else if (tap === "t") root.startTrainer()
+        else root.startUnmapped()
+        return
+      }
+      root.lastTapText = tap
       root.lastSlashAt = now
     }
     if ((event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) && (mods & Model.MOD_CTRL)) {
@@ -740,6 +882,12 @@ Item {
   }
 
   Process {
+    id: stockProc
+    command: ["sh", "-c", "cat /usr/share/omarchy/default/hypr/bindings/*.lua"]
+    stdout: StdioCollector { waitForEnd: true; onStreamFinished: root.stockBinds = Model.parseStockBinds(text) }
+  }
+
+  Process {
     id: xkbListProc
     command: ["xkbcli", "list"]
     stdout: StdioCollector { waitForEnd: true; onStreamFinished: root.xkbLayouts = Model.parseXkbList(text) }
@@ -857,6 +1005,7 @@ Item {
         // ---------------------------------------------------------- header
         Item {
           id: header
+          z: 10
           anchors { left: parent.left; right: parent.right; top: parent.top }
           height: Style.spacing.controlHeight + Style.space(4)
 
@@ -922,9 +1071,25 @@ Item {
               onClicked: root.reloadCustom()
             }
             Pill {
+              icon: "󰑴"
+              text: strings.t("trainer")
+              subtle: true
+              active: root.mode === "trainer"
+              tooltip: strings.t("trainerTooltip")
+              onClicked: root.mode === "trainer" ? root.stopMode(false) : root.startTrainer()
+            }
+            Pill {
+              icon: "󰌐"
+              text: strings.t("unmapped")
+              subtle: true
+              active: root.mode === "unmapped"
+              tooltip: strings.t("unmappedTooltip")
+              onClicked: root.mode === "unmapped" ? root.stopMode(false) : root.startUnmapped()
+            }
+            Pill {
               visible: !!root.keymap && !root.keymap.standard
               icon: root.showBothTwins ? "󰘽" : "󰥔"
-              text: root.showBothTwins ? strings.t("twinBoth") : strings.t("twinGuess")
+              text: strings.t("keyDecision").arg(root.showBothTwins ? strings.t("twinBoth") : strings.t("twinTiming"))
               subtle: true
               tooltip: strings.t("twinTooltip")
               onClicked: root.setTwinMode(root.showBothTwins ? "guess" : "both")
@@ -980,7 +1145,12 @@ Item {
                 modTint: root.modHighlight[index] || ""
                 selected: !!root.selection && root.selection.positions.indexOf(index) >= 0
                 faded: !!root.selection && root.selection.positions.length > 0 && root.selection.positions.indexOf(index) < 0 && !root.modHighlight[index]
-                onPicked: { if (modelData.kind === "key") { if (root.searching) root.stopSearch(false); root.lookup(modelData.key, -1, modelData.code, index) } }
+                plain: root.mode === "trainer"
+                onPicked: {
+                  if (modelData.kind !== "key" || root.mode === "trainer") return
+                  if (root.mode !== "") root.stopMode(false)
+                  root.lookup(modelData.key, -1, modelData.code, index)
+                }
                 onHoverChanged: function(inside) {
                   if (inside) root.hoverPosition = index
                   else if (root.hoverPosition === index) root.hoverPosition = -1
@@ -1091,18 +1261,63 @@ Item {
           Rectangle {
             id: detail
             anchors { left: parent.left; right: parent.right; top: parent.top; margins: Style.spacing.lg }
-            height: detailColumn.implicitHeight + Style.spacing.xxl * 2
+            height: (root.mode === "trainer" ? trainerColumn.implicitHeight : detailColumn.implicitHeight) + Style.spacing.xxl * 2
             radius: Math.max(root.cornerRadius, Style.space(5))
-            readonly property string tint: !root.selection ? String(root.foreground)
+            readonly property string tint: root.mode === "trainer" ? (root.trainerState === "right" ? String(root.themeColors.green || root.accent)
+                                                                       : root.trainerState === "wrong" ? String(Color.urgent) : String(root.accent))
+              : !root.selection ? String(root.foreground)
               : root.selection.mods < 0 ? String(root.accent)
               : root.selection.binds.length ? (root.comboColors[root.selection.mods] || String(root.accent)) : String(root.foreground)
-            color: Util.alpha(tint, root.selection ? 0.12 : 0.04)
+            readonly property bool strong: !!root.selection || root.mode === "trainer"
+            color: Util.alpha(tint, strong ? 0.12 : 0.04)
             border.width: 1
-            border.color: Util.alpha(tint, root.selection ? 0.5 : 0.1)
+            border.color: Util.alpha(tint, strong ? 0.5 : 0.1)
+
+            Column {
+              id: trainerColumn
+              visible: root.mode === "trainer"
+              anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: Style.spacing.xxl; rightMargin: Style.spacing.xxl }
+              spacing: Style.spacing.sm
+              Text {
+                textFormat: Text.PlainText
+                width: parent.width
+                text: strings.t("trainerScore").arg(root.trainerScore).arg(Math.max(0, root.trainerAsked - (root.trainerState === "right" || root.trainerState === "shown" ? 0 : 1)))
+                color: detail.tint
+                font.family: root.fontFamily
+                font.pixelSize: Style.font.caption
+                font.bold: true
+                font.capitalization: Font.AllUppercase
+                font.letterSpacing: 1
+              }
+              Text {
+                textFormat: Text.PlainText
+                width: parent.width
+                wrapMode: Text.Wrap
+                text: root.trainerQuestion ? root.trainerQuestion.description : ""
+                color: root.foreground
+                font.family: root.fontFamily
+                font.pixelSize: Style.font.display
+                font.bold: true
+              }
+              Text {
+                textFormat: Text.PlainText
+                width: parent.width
+                wrapMode: Text.Wrap
+                text: root.trainerState === "right" ? strings.t("trainerRight").arg(root.selection ? root.selection.combo : "")
+                    : root.trainerState === "shown" ? strings.t("trainerShown").arg(root.selection ? root.selection.combo : "")
+                    : root.trainerState === "wrong" ? root.trainerNote
+                    : strings.t("trainerAsk")
+                color: root.trainerState === "ask" ? root.foreground : detail.tint
+                opacity: root.trainerState === "ask" ? 0.55 : 1
+                font.family: root.fontFamily
+                font.pixelSize: Style.font.title
+              }
+            }
             Behavior on color { ColorAnimation { duration: Style.duration(110) } }
 
             Column {
               id: detailColumn
+              visible: root.mode !== "trainer"
               anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: Style.spacing.xxl; rightMargin: Style.spacing.xxl }
               spacing: Style.spacing.sm
               Text {
@@ -1146,6 +1361,16 @@ Item {
                   cursorShape: Qt.PointingHandCursor
                   onClicked: { var t = parent.twin; root.layerIndex = t.layer; root.selection = null; root.rebuildList(); root.updateModHighlight() }
                 }
+              }
+              Text {
+                textFormat: Text.PlainText
+                width: parent.width
+                wrapMode: Text.Wrap
+                visible: text.length > 0
+                text: root.selection && root.selection.note ? root.selection.note : ""
+                color: root.accent
+                font.family: root.fontFamily
+                font.pixelSize: Style.font.body
               }
               Repeater {
                 model: root.selection ? root.selection.binds : []
@@ -1250,7 +1475,7 @@ Item {
               readonly property bool isBind: modelData.type === "bind"
               readonly property string tint: isBind ? (root.comboColors[modelData.mods] || String(root.foreground)) : String(root.foreground)
               readonly property bool picked: isBind && root.isPicked(modelData.bind)
-              readonly property bool cursor: root.searching && index === root.listCursor
+              readonly property bool cursor: root.listMode && index === root.listCursor
               readonly property bool hoveredKey: isBind && modelData.position >= 0 && modelData.position === root.hoverPosition
 
               Rectangle {
@@ -1336,7 +1561,8 @@ Item {
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 onClicked: {
-                  if (root.searching) { root.listCursor = row.index; root.showCursor() }
+                  if (root.mode === "trainer") return
+                  if (root.listMode) { root.listCursor = row.index; root.showCursor() }
                   else root.lookup(row.modelData.key, row.modelData.mods, row.modelData.code, row.modelData.position)
                 }
               }
@@ -1355,10 +1581,19 @@ Item {
               { k: "↑ ↓", t: strings.t("hintMove") },
               { k: "Enter", t: strings.t("hintKeep") },
               { k: "Esc", t: strings.t("hintEndSearch") }
+            ] : root.mode === "unmapped" ? [
+              { k: "↑ ↓", t: strings.t("hintMove") },
+              { k: "Esc", t: strings.t("hintBack") }
+            ] : root.mode === "trainer" ? [
+              { k: "⌨", t: strings.t("hintAnswer") },
+              { k: "Enter", t: strings.t("hintShowNext") },
+              { k: "Tab", t: strings.t("hintLayers") },
+              { k: "Esc", t: strings.t("hintEndTrainer") }
             ] : [
               { k: "Tab", t: strings.t("hintLayers") },
-              { k: "Ctrl+Tab", t: strings.t("hintBoards") },
               { k: "/ /", t: strings.t("hintSearch") },
+              { k: "t t", t: strings.t("hintTrainer") },
+              { k: "u u", t: strings.t("hintUnmapped") },
               { k: "⌨", t: strings.t("hintPress") },
               { k: "Esc", t: strings.t("hintClose") }
             ]
@@ -1651,6 +1886,30 @@ Item {
       hoverEnabled: true
       cursorShape: Qt.PointingHandCursor
       onClicked: pill.clicked()
+      onContainsMouseChanged: if (containsMouse && pill.tooltip) tipTimer.restart(); else { tipTimer.stop(); pill.tipShown = false }
+    }
+    property bool tipShown: false
+    Timer { id: tipTimer; interval: 450; onTriggered: pill.tipShown = true }
+    Rectangle {
+      visible: pill.tipShown
+      anchors { top: parent.bottom; right: parent.right; topMargin: Style.spacing.md }
+      width: Math.min(tipText.implicitWidth, Style.space(340)) + Style.spacing.xxl * 2
+      height: tipText.implicitHeight + Style.spacing.lg * 2
+      radius: Math.max(root.cornerRadius, Style.space(4))
+      color: root.background
+      border.width: 1
+      border.color: Util.alpha(root.accent, 0.6)
+      Text {
+        id: tipText
+        textFormat: Text.PlainText
+        anchors.centerIn: parent
+        width: Math.min(implicitWidth, Style.space(340))
+        wrapMode: Text.Wrap
+        text: pill.tooltip
+        color: root.foreground
+        font.family: root.fontFamily
+        font.pixelSize: Style.font.bodySmall
+      }
     }
   }
 }

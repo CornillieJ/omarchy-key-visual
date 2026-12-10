@@ -8,6 +8,8 @@ An [Omarchy](https://omarchy.org) shell plugin that draws your keyboard and colo
 - Press any combo to look it up. The key lights up, the rest fades, and the list jumps to what it does. If the key lives on another layer, the view switches there.
 - The modifier keys of a looked-up combo light up too, each modifier in its own colour.
 - Press **/** twice quickly to search bind descriptions. Arrows move through the matches and show each one on the board.
+- **Trainer** (tap **t** twice): the window shows what a bind does and you press its combo. Enter with no modifiers shows the answer. The board drops its colours while you train.
+- **Not mapped** (tap **u** twice): Omarchy's default binds that none of your binds carry, each with its stock combo and what holds that combo now. Handy after remapping, to see what you lost or could still add.
 - Hold modifiers to preview them. Holding SUPER+SHIFT shows only the keys with a SUPER+SHIFT bind.
 - The **Not on your keyboard** section lists binds no key on your board can send, such as mouse binds and media keys you never mapped.
 
@@ -21,6 +23,8 @@ Both sources are read live each time the window opens: `hyprctl binds -j` for th
 | Ctrl+Tab | Next board |
 | Any combo | Look it up |
 | / / | Search descriptions (↑ ↓ move, Enter keeps, Esc ends) |
+| t t | Trainer (Enter shows the answer, then the next one) |
+| u u | Not mapped Omarchy defaults |
 | Esc or SUPER+Q | Close (while searching or picking a keyboard, Esc steps back instead) |
 
 While the window is open, Hyprland is switched into a `key-visual` mode where only Esc and SUPER+Q do anything, so a combo you press to look up never runs its bind. Esc and SUPER+Q reset that mode in Hyprland itself, so a crashed shell can't leave you without binds.
@@ -90,7 +94,7 @@ With no keymap set up at all, the window shows a full size keyboard in this PC's
 
 A ZMK key like `(` is `&kp LPAR`, which the board sends as SHIFT+9. Hyprland can't tell that apart from holding SHIFT and pressing 9, so SUPER+( runs your SUPER+SHIFT+9 bind. The list names such binds after the key you press, with the plain combo under it.
 
-When you press one, the window tells the two apart by timing. A modifier that arrives together with the key came from the key itself. A modifier you held came in earlier. The **Guess key** button in the header switches to **Both keys**, which lights up every key that sends the combo.
+When you press one, the window tells the two apart by timing. A modifier that arrives together with the key came from the key itself. A modifier you held came in earlier. The **Key decision** button in the header switches from **timing** to **both**, which lights up every key that sends the combo.
 
 ### Split and custom boards
 

@@ -333,3 +333,45 @@ test("timing decides between the ( key and SHIFT on the 9 key", () => {
 test("every parsed bind has a unique id", () => {
   assert.equal(new Set(binds.map((b) => b.id)).size, binds.length)
 })
+
+test("stock Omarchy binds parse from the default binding files", () => {
+  const stock = M.parseStockBinds(fixture("omarchy-bindings.lua"))
+  assert.ok(stock.length > 100)
+  const term = stock.find((b) => b.description === "Terminal")
+  assert.deepEqual([term.key, term.mods], ["return", M.MOD_SUPER])
+  const pw = stock.find((b) => b.description === "Passwords")
+  assert.deepEqual([pw.key, pw.mods], ["slash", M.MOD_SUPER | M.MOD_SHIFT])
+  assert.ok(!stock.some((b) => /^Switch to workspace/.test(b.description)))
+  assert.deepEqual(M.parseCombo("SUPER + ALT + code:10"), { key: "1", code: 10, mods: M.MOD_SUPER | M.MOD_ALT })
+})
+
+test("unmapped stock binds say what holds their combo now", () => {
+  const stock = [
+    { id: "stock:0", key: "w", code: 0, mods: M.MOD_SUPER, description: "Close window" },
+    { id: "stock:1", key: "q", code: 0, mods: M.MOD_SUPER, description: "Close window" },
+    { id: "stock:2", key: "k", code: 0, mods: M.MOD_SUPER, description: "Show key bindings" },
+    { id: "stock:3", key: "y", code: 0, mods: M.MOD_SUPER, description: "Nothing here" }
+  ]
+  const live = [
+    { id: 0, key: "q", code: 0, mods: M.MOD_SUPER, description: "Close window" },
+    { id: 1, key: "k", code: 0, mods: M.MOD_SUPER, description: "Kitty" }
+  ]
+  const un = M.unmappedStock(stock, live)
+  assert.deepEqual(un.map((u) => u.bind.description), ["Show key bindings", "Nothing here"])
+  assert.deepEqual(un[0].takenBy.map((b) => b.description), ["Kitty"])
+  assert.equal(un[1].takenBy.length, 0)
+})
+
+test("trainer asks about described binds on the board and accepts any matching combo", () => {
+  const km = M.parseKeymap(`/ { keymap { compatible = "zmk,keymap"; base { bindings = <&kp T &kp B &kp N9>; }; }; };`)
+  const live = [
+    { id: 0, key: "t", code: 0, mods: 64, description: "Terminal", described: true },
+    { id: 1, key: "b", code: 0, mods: 64, description: "Terminal", described: true },
+    { id: 2, key: "x", code: 0, mods: 64, description: "Off board", described: true },
+    { id: 3, key: "b", code: 0, mods: 65, description: "exec", described: false }
+  ]
+  const pool = M.trainerPool(live, km, [0])
+  assert.deepEqual(pool.map((b) => b.id), [0])
+  assert.ok(M.answers(live, pool[0], { key: "b", code: 0 }, 64))
+  assert.ok(!M.answers(live, pool[0], { key: "b", code: 0 }, 65))
+})

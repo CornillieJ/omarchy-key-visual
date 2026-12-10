@@ -615,7 +615,8 @@ function parseHyprBinds(json) {
       description = dispatcher + (b.arg && !/^\d+$/.test(String(b.arg)) ? " " + b.arg : "")
     }
     var code = Number(b.keycode) || (/^code:\d+$/.test(String(b.key)) ? Number(String(b.key).slice(5)) : 0)
-    out.push({ id: out.length, key: key, code: code, mods: (Number(b.modmask) || 0) & MOD_MASK, description: description, mouse: !!b.mouse })
+    out.push({ id: out.length, key: key, code: code, mods: (Number(b.modmask) || 0) & MOD_MASK, description: description,
+               described: !!(b.has_description && b.description), mouse: !!b.mouse })
   })
   return out
 }
@@ -771,6 +772,81 @@ function resolvePress(keymap, layerIndexes, currentLayer, key, code, mods, impli
 
 function findBinds(binds, target, mods) {
   return binds.filter(function(b) { return b.mods === mods && bindMatches(b, target) })
+}
+
+// ----------------------------------------------------------- Omarchy stock
+
+var COMBO_MODS = { SUPER: MOD_SUPER, WIN: MOD_SUPER, SHIFT: MOD_SHIFT, CTRL: MOD_CTRL, CONTROL: MOD_CTRL, ALT: MOD_ALT }
+
+// "SUPER + SHIFT + RETURN" to { key, code, mods }, or null.
+function parseCombo(text) {
+  var parts = String(text || "").split("+").map(function(p) { return p.trim() }).filter(function(p) { return p.length })
+  if (!parts.length) return null
+  var mods = 0
+  for (var i = 0; i < parts.length - 1; i++) {
+    var m = COMBO_MODS[parts[i].toUpperCase()]
+    if (!m) return null
+    mods |= m
+  }
+  var last = parts[parts.length - 1]
+  var code = /^code:\d+$/i.test(last) ? Number(last.slice(5)) : 0
+  var key = canonicalFromHypr(last, code)
+  if (!key || key.indexOf("mouse") === 0) return null
+  return { key: key, code: code, mods: mods }
+}
+
+// Binds from Omarchy's default binding files, written with plain strings.
+// Loop-made binds (workspaces) are skipped.
+function parseStockBinds(lua) {
+  var out = []
+  var seen = {}
+  var pattern = /o\.bind(?:_toggle)?\(\s*"([^"]*)"(?:\s*\.\.\s*keyboard\.key\(\s*"(\w+)"\s*\))?\s*,\s*"([^"]+)"\s*,/g
+  var m
+  while ((m = pattern.exec(String(lua || ""))) !== null) {
+    var combo = parseCombo(m[1] + (m[2] || ""))
+    if (!combo) continue
+    var id = m[3] + "|" + combo.mods + "|" + combo.key
+    if (seen[id]) continue
+    seen[id] = true
+    out.push({ id: "stock:" + out.length, key: combo.key, code: combo.code, mods: combo.mods, description: m[3], stock: true })
+  }
+  return out
+}
+
+// Stock binds whose description none of the live binds carry, each with
+// what holds its combo now ({ bind, takenBy }).
+function unmappedStock(stock, live) {
+  var have = {}
+  live.forEach(function(b) { have[String(b.description).toLowerCase()] = true })
+  var done = {}
+  return stock.filter(function(s) {
+    var d = s.description.toLowerCase()
+    if (have[d] || done[d]) return false
+    done[d] = true
+    return true
+  }).map(function(s) {
+    return { bind: s, takenBy: findBinds(live, s, s.mods) }
+  }).sort(function(a, b) { return comboRank(a.bind.mods) - comboRank(b.bind.mods) || (a.bind.key < b.bind.key ? -1 : 1) })
+}
+
+// ------------------------------------------------------------------ trainer
+
+// Binds worth asking about: a real description, a key on the board, and
+// one question per description.
+function trainerPool(binds, keymap, layerIndexes) {
+  var seen = {}
+  return binds.filter(function(b) {
+    if (!b.described || b.mouse || seen[b.description]) return false
+    if (keymap && !locateKey(keymap, layerIndexes, layerIndexes[0] || 0, b.key, b.code, b.mods)) return false
+    seen[b.description] = true
+    return true
+  })
+}
+
+// A pressed combo answers a question when it triggers any bind that has the
+// question's description.
+function answers(binds, question, target, mods) {
+  return findBinds(binds, target, mods).some(function(b) { return b.description === question.description })
 }
 
 // --------------------------------------------------------- standard keyboards
@@ -1041,6 +1117,11 @@ if (typeof module !== "undefined") {
     modifierHighlights: modifierHighlights,
     searchBinds: searchBinds,
     resolvePress: resolvePress,
+    parseCombo: parseCombo,
+    parseStockBinds: parseStockBinds,
+    unmappedStock: unmappedStock,
+    trainerPool: trainerPool,
+    answers: answers,
     parseThemeColors: parseThemeColors,
     assignComboColors: assignComboColors
   }
