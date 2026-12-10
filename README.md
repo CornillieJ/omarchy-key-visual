@@ -20,6 +20,7 @@ Both sources are read live each time the window opens: `hyprctl binds -j` for th
 | Key | Does |
 |-----|------|
 | Tab / Shift+Tab | Next / previous layer |
+| SUPER alone | Clear the selection |
 | Ctrl+Tab | Next board |
 | Any combo | Look it up |
 | / / | Search descriptions (↑ ↓ move, Enter keeps, Esc ends) |

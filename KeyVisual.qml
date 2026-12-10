@@ -696,6 +696,9 @@ Item {
     if (root.isModifierKey(event)) {
       if (!event.isAutoRepeat) root.noteModifier(event, true)
       root.heldMods = root.heldFrom(event, true)
+      // SUPER on its own starts a fresh look: the old selection goes, and
+      // the held-modifier preview takes over.
+      if (root.mode === "" && root.heldMods === Model.MOD_SUPER && !event.isAutoRepeat) root.clearSelection()
       return
     }
     if (root.listMode) { root.listKey(event, mods); return }
