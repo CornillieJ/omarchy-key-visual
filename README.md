@@ -1,19 +1,93 @@
 # Key Visual
 
-An [Omarchy](https://omarchy.org) shell plugin that draws your keyboard and colours every key by the Hyprland binds on it. It works with ZMK split boards and with ordinary keyboards in any OS keyboard layout.
+See every Hyprland keybind on a picture of your own keyboard. Each modifier combo gets its own colour, free keys stand out, and pressing any combo shows what it does without running it.
 
-- Every modifier combo gets its own colour. SUPER binds come first, in your theme's accent.
-- Free keys have a dashed outline, so you can spot an open slot right away.
-- Each ZMK layer is its own view. Press **Tab** to step through them.
-- Press any combo to look it up. The key lights up, the rest fades, and the list jumps to what it does. If the key lives on another layer, the view switches there.
-- The modifier keys of a looked-up combo light up too, each modifier in its own colour.
-- Press **/** twice quickly to search bind descriptions. Arrows move through the matches and show each one on the board.
-- **Trainer** (tap **t** twice): the window shows what a bind does and you press its combo. Enter with no modifiers shows the answer. The board drops its colours while you train.
-- **Not mapped** (tap **u** twice): Omarchy's default binds that none of your binds carry, each with its stock combo and what holds that combo now. Handy after remapping, to see what you lost or could still add.
-- Hold modifiers to preview them. Holding SUPER+SHIFT shows only the keys with a SUPER+SHIFT bind.
-- The **Not on your keyboard** section lists binds no key on your board can send, such as mouse binds and media keys you never mapped.
+An [Omarchy](https://omarchy.org) shell plugin. It works with ZMK split keyboards (Corne, Lily58, Sofle, Kyria, Ferris, or your own) and with ordinary full size, tenkeyless and 60% keyboards in any OS keyboard layout.
 
-Both sources are read live each time the window opens: `hyprctl binds -j` for the binds, and your ZMK keymap from git or from a file.
+![Key Visual showing a Corne keyboard with its keybinds](preview.png)
+
+## What it does
+
+**See your binds**
+- Every modifier combo has its own colour, taken from your Omarchy theme. Free keys get a dashed outline.
+- ZMK layers are separate views. Tab steps through them.
+- Hold modifiers to preview them: holding SUPER+SHIFT shows only the keys with a SUPER+SHIFT bind.
+- **Not on your keyboard** lists binds no key on your board can send, such as mouse binds or media keys you never mapped.
+
+**Look things up**
+- Press any combo. Its key and modifier keys light up, the rest fades, and the list shows what it does. It doesn't run the bind.
+- Click a key to see every combo on it.
+- Tap **/** twice to search the bind descriptions.
+
+**Learn and explore**
+- **Trainer** (tap **t** twice): it shows what a bind does, you press the combo.
+- **Not mapped** (tap **u** twice): Omarchy's default binds you lost by reusing their combo, and what holds that combo now.
+- **Try binds** (tap **a** twice): the window steps aside into a corner and your binds run for real, so you can see what one does. Your Key Visual key brings it back.
+
+## Install
+
+```sh
+omarchy plugin add https://github.com/CornillieJ/omarchy-key-visual --enable
+```
+
+Then open it from a terminal:
+
+```sh
+~/.config/omarchy/plugins/jeffrey.key-visual/bin/key-visual open
+```
+
+The first time, it shows a full size keyboard in your OS layout. Pick **Keyboard…** in the header to choose your keyboard type, and for a split keyboard, your ZMK `.keymap` file.
+
+### Open it with a key
+
+Add a bind to `~/.config/hypr/bindings.lua`, on any free combo (SUPER+H is used here):
+
+```lua
+o.bind("SUPER + H", "Keybinds visual", os.getenv("HOME") .. "/.config/omarchy/plugins/jeffrey.key-visual/bin/key-visual open")
+```
+
+Pressing the same key again closes the window, or brings it back from the corner after Try binds. Keep "Key Visual" or "Keybinds visual" in the description: the corner hint uses it to name your key.
+
+### Add it to the Omarchy menu
+
+Add this to `~/.config/omarchy/extensions/omarchy-menu.jsonc`:
+
+```jsonc
+"trigger.keybinds-visual": {
+  "icon": "󰌌",
+  "label": "Keybinds Visual",
+  "description": "See your keybinds on your keyboard",
+  "action": "$HOME/.config/omarchy/plugins/jeffrey.key-visual/bin/key-visual open"
+}
+```
+
+The plugin never edits your bindings or menu files itself.
+
+## Remove
+
+```sh
+omarchy plugin remove jeffrey.key-visual
+rm -r ~/.local/state/key-visual
+```
+
+The second line removes the saved state (chosen keyboard, copied keymap). Also remove the bind and menu entry if you added them.
+
+## Requirements
+
+Nothing beyond a standard Omarchy install with the Lua Hyprland config. It uses:
+
+- `hyprctl` (Hyprland) to read your binds and switch modes
+- `xkbcli` (libxkbcommon, a Hyprland dependency) for OS keyboard layouts
+- `jq` and `git`, both part of Omarchy. git is only used if you point it at a ZMK config repo.
+
+The **Not mapped** list reads Omarchy's default binding files in `/usr/share/omarchy/default/hypr/bindings/`. On older Omarchy versions without them, that list is empty.
+
+## What it touches
+
+- **Reads** your live binds (`hyprctl binds -j`), your theme colours, and the keymap you pick. It never reads keyboard input outside its own window.
+- **Writes** only its own state in `~/.local/state/key-visual/`, plus a marker file in `$XDG_RUNTIME_DIR` while the window waits in the corner.
+- **Network:** none, except a `git fetch` of your own ZMK config repo if you set one up.
+- While the window is open, Hyprland is switched into a `key-visual` mode where only Esc and SUPER+Q act, so combos you press to look up don't run. Esc and SUPER+Q leave that mode in Hyprland itself, so a crashed shell can't leave you without binds.
 
 ## Keys
 
@@ -25,35 +99,9 @@ Both sources are read live each time the window opens: `hyprctl binds -j` for th
 | Any combo | Look it up |
 | / / | Search descriptions (↑ ↓ move, Enter keeps, Esc ends) |
 | t t | Trainer (Enter shows the answer, then the next one) |
-| a a | Try binds: hands the keyboard back so binds really run, and the window waits in a corner. SUPER+H brings it back |
+| a a | Try binds: hands the keyboard back so binds really run, and the window waits in a corner. Your Key Visual key brings it back |
 | u u | Not mapped Omarchy defaults |
 | Esc or SUPER+Q | Close (while searching or picking a keyboard, Esc steps back instead) |
-
-While the window is open, Hyprland is switched into a `key-visual` mode where only Esc and SUPER+Q do anything, so a combo you press to look up never runs its bind. Esc and SUPER+Q reset that mode in Hyprland itself, so a crashed shell can't leave you without binds.
-
-## Install
-
-```sh
-git clone https://github.com/CornillieJ/omarchy-key-visual ~/.config/omarchy/plugins/jeffrey.key-visual
-omarchy plugin enable jeffrey.key-visual
-```
-
-Open it with:
-
-```sh
-~/.config/omarchy/plugins/jeffrey.key-visual/bin/key-visual open
-```
-
-To put it in the Omarchy menu, add this to `~/.config/omarchy/extensions/omarchy-menu.jsonc`:
-
-```jsonc
-"trigger.keybinds-visual": {
-  "icon": "󰌌",
-  "label": "Keybinds Visual",
-  "description": "See your keybinds on your keyboard",
-  "action": "$HOME/.config/omarchy/plugins/jeffrey.key-visual/bin/key-visual open"
-}
-```
 
 ## Keymaps
 
@@ -114,6 +162,8 @@ The OS keyboard layout is assumed to be US, as it is for most ZMK users who chan
 
 ## Development
 
+Run the tests with:
+
 ```sh
 node --test tests/
 ```
@@ -124,3 +174,7 @@ node --test tests/
 
 - The look of the keyboard (rounded keys, labels, angled thumb clusters) is inspired by Nick Coutsos' [keymap-editor](https://github.com/nickcoutsos/keymap-editor). No code or assets are taken from it.
 - The split keyboard layouts in `layouts/` (Corne, Lily58, Sofle, Kyria, Ferris) are converted from the physical layout definitions in [ZMK](https://github.com/zmkfirmware/zmk), © The ZMK Contributors, MIT licensed. See [`layouts/LICENSE-ZMK`](layouts/LICENSE-ZMK). The standard ANSI and ISO layouts are generated by `tools/gen-standard-layouts`.
+
+## License
+
+MIT, see [LICENSE](LICENSE).

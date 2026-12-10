@@ -70,6 +70,15 @@ Item {
   property string searchText: ""
   property int listCursor: -1
   readonly property bool showBothTwins: savedState.twinMode === "both"
+  // The combo that opens this window, from the user's own bind, for the
+  // "come back" hint.
+  readonly property string openCombo: {
+    for (var i = 0; i < root.binds.length; i++) {
+      var b = root.binds[i]
+      if (/key\s*binds?\s*visual|key\s*visual/i.test(b.description)) return Model.comboLabel(b.mods, b.key)
+    }
+    return ""
+  }
   property var allCombos: []
   property int heldMods: 0
   property var selection: null
@@ -2021,7 +2030,7 @@ Item {
         Text {
           textFormat: Text.PlainText
           anchors.verticalCenter: parent.verticalCenter
-          text: strings.t("asideHint")
+          text: root.openCombo ? strings.t("asideHint").arg(root.openCombo) : strings.t("asideHintNoKey")
           color: root.foreground
           font.family: root.fontFamily
           font.pixelSize: Style.font.body
