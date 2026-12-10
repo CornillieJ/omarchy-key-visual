@@ -261,7 +261,7 @@ test("the xkb layout list parses with variants", () => {
 })
 
 test("shipped layouts are well formed", () => {
-  for (const f of fs.readdirSync(path.join(__dirname, "..", "layouts"))) {
+  for (const f of fs.readdirSync(path.join(__dirname, "..", "layouts")).filter((n) => n.endsWith(".json"))) {
     const l = layoutFile(f.replace(/\.json$/, ""))
     assert.equal(l.keys.length, l.keyCount, f)
     assert.ok(l.keys.every((k) => k.w > 0 && k.h > 0), f)
