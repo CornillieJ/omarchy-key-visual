@@ -59,6 +59,7 @@ Item {
   property var trainerQuestion: null
   property string trainerState: ""
   property string trainerNote: ""
+  property string trainerAlso: ""
   property bool trainerMissed: false
   property int trainerScore: 0
   property int trainerAsked: 0
@@ -582,10 +583,22 @@ Item {
     root.trainerQuestion = q
     root.trainerState = "ask"
     root.trainerNote = ""
+    root.trainerAlso = ""
     root.trainerMissed = false
     root.trainerAsked++
     root.selection = null
     root.updateModHighlight()
+  }
+
+  // The other combos that do what the question asks, for "Also: ...".
+  function otherCombos(shown) {
+    var seen = {}
+    return Model.questionBinds(root.binds, root.trainerQuestion).filter(function(b) {
+      return !(b.mods === shown.mods && b.key === shown.key)
+    }).map(function(b) {
+      var found = root.keymap ? Model.locateKey(root.keymap, root.visibleLayers, root.layerIndex, b.key, b.code, b.mods) : null
+      return root.comboParts(b, found ? found.info : null).combo
+    }).filter(function(c) { return seen[c] ? false : (seen[c] = true) }).join(",  ")
   }
 
   function trainerLog(result) {
@@ -609,8 +622,9 @@ Item {
         root.trainerLog(root.trainerMissed ? "resultLate" : "resultRight")
       }
       root.trainerState = "right"
-      var hit = Model.findBinds(root.binds, target, mods).filter(function(b) { return b.description === q.description })[0] || q
+      var hit = Model.findBinds(root.binds, target, mods).filter(function(b) { return Model.sameAction(b.description, q.description) })[0] || q
       root.selectBind(hit)
+      root.trainerAlso = root.otherCombos(hit)
       trainerTimer.restart()
       return
     }
@@ -629,6 +643,7 @@ Item {
       root.trainerLog("resultShown")
       root.trainerState = "shown"
       root.selectBind(root.trainerQuestion)
+      root.trainerAlso = root.otherCombos(root.trainerQuestion)
       return
     }
     if (k === Qt.Key_Tab && !mods) { root.stepLayer(1); return }
@@ -1427,6 +1442,17 @@ Item {
                 opacity: root.trainerState === "ask" ? 0.55 : 1
                 font.family: root.fontFamily
                 font.pixelSize: Style.font.title
+              }
+              Text {
+                textFormat: Text.PlainText
+                width: parent.width
+                wrapMode: Text.Wrap
+                visible: text.length > 0 && (root.trainerState === "right" || root.trainerState === "shown")
+                text: root.trainerAlso ? strings.t("trainerAlso").arg(root.trainerAlso) : ""
+                color: root.foreground
+                opacity: 0.7
+                font.family: root.fontFamily
+                font.pixelSize: Style.font.body
               }
             }
             Behavior on color { ColorAnimation { duration: Style.duration(110) } }

@@ -82,5 +82,6 @@
   "keyCount": {
     "one": "%1 key",
     "other": "%1 keys"
-  }
+  },
+  "trainerAlso": "Also: %1"
 }

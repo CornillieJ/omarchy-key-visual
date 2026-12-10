@@ -831,22 +831,43 @@ function unmappedStock(stock, live) {
 
 // ------------------------------------------------------------------ trainer
 
+var FILLER_WORDS = { switch: 1, to: 1, go: 1, focus: 1, on: 1, the: 1, open: 1, launch: 1, show: 1, a: 1 }
+
+function descriptionWords(text) {
+  return String(text || "").toLowerCase().split(/[^a-z0-9]+/).filter(function(w) { return w.length })
+}
+
+// Two descriptions name the same action when they match after dropping
+// filler words: "Workspace 4" and "Switch to workspace 4", but not "Move
+// window to workspace 4".
+function sameAction(a, b) {
+  var x = descriptionWords(a).filter(function(w) { return !FILLER_WORDS[w] }).join(" ")
+  var y = descriptionWords(b).filter(function(w) { return !FILLER_WORDS[w] }).join(" ")
+  return x.length > 0 && x === y
+}
+
 // Binds worth asking about: a real description, a key on the board, and
-// one question per description.
+// one question per action.
 function trainerPool(binds, keymap, layerIndexes) {
-  var seen = {}
+  var picked = []
   return binds.filter(function(b) {
-    if (!b.described || b.mouse || seen[b.description]) return false
+    if (!b.described || b.mouse) return false
+    if (picked.some(function(p) { return sameAction(p.description, b.description) })) return false
     if (keymap && !locateKey(keymap, layerIndexes, layerIndexes[0] || 0, b.key, b.code, b.mods)) return false
-    seen[b.description] = true
+    picked.push(b)
     return true
   })
 }
 
-// A pressed combo answers a question when it triggers any bind that has the
-// question's description.
+// Every bind that does what the question asks.
+function questionBinds(binds, question) {
+  return binds.filter(function(b) { return b.described && sameAction(b.description, question.description) })
+}
+
+// A pressed combo answers a question when it triggers any bind for the
+// same action.
 function answers(binds, question, target, mods) {
-  return findBinds(binds, target, mods).some(function(b) { return b.description === question.description })
+  return findBinds(binds, target, mods).some(function(b) { return sameAction(b.description, question.description) })
 }
 
 // --------------------------------------------------------- standard keyboards
@@ -1122,6 +1143,8 @@ if (typeof module !== "undefined") {
     unmappedStock: unmappedStock,
     trainerPool: trainerPool,
     answers: answers,
+    sameAction: sameAction,
+    questionBinds: questionBinds,
     parseThemeColors: parseThemeColors,
     assignComboColors: assignComboColors
   }

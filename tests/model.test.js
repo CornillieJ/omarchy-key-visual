@@ -375,3 +375,20 @@ test("trainer asks about described binds on the board and accepts any matching c
   assert.ok(M.answers(live, pool[0], { key: "b", code: 0 }, 64))
   assert.ok(!M.answers(live, pool[0], { key: "b", code: 0 }, 65))
 })
+
+test("the trainer counts every combo for the same action", () => {
+  assert.ok(M.sameAction("Workspace 4", "Switch to workspace 4"))
+  assert.ok(!M.sameAction("Workspace 4", "Move window to workspace 4"))
+  assert.ok(!M.sameAction("Workspace 4", "Workspace 5"))
+  const live = [
+    { id: 0, key: "t", code: 0, mods: 64, description: "Workspace 4", described: true },
+    { id: 1, key: "4", code: 13, mods: 64, description: "Switch to workspace 4", described: true },
+    { id: 2, key: "4", code: 13, mods: 68, description: "Move window to workspace 4", described: true }
+  ]
+  const km = M.parseKeymap(`/ { keymap { compatible = "zmk,keymap"; base { bindings = <&kp T &kp N4>; }; }; };`)
+  const pool = M.trainerPool(live, km, [0])
+  assert.deepEqual(pool.map((b) => b.id), [0, 2])
+  assert.ok(M.answers(live, pool[0], { key: "4", code: 13 }, 64))
+  assert.ok(!M.answers(live, pool[0], { key: "4", code: 13 }, 68))
+  assert.deepEqual(M.questionBinds(live, pool[0]).map((b) => b.id), [0, 1])
+})
