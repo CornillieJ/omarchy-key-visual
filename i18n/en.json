@@ -2,7 +2,7 @@
   "title": "Keybinds",
   "reload": "Reload from source",
   "pickLayout": "Which keyboard?",
-  "pickLayoutHint": "Standard keyboards use your OS keyboard layout. Split and custom boards ask for a ZMK .keymap file next.",
+  "pickLayoutHint": "Standard keyboards ask for your OS keyboard layout next. Split and custom boards open a file picker for your ZMK .keymap file.",
   "cancel": "Cancel",
   "notOnKeyboard": "Not on your keyboard",
   "noBinds": "No binds on this layer",
@@ -84,5 +84,14 @@
     "other": "%1 keys"
   },
   "trainerAlso": "Also: %1",
-  "asideHintNoKey": "Binds are live. Open Key Visual again to come back"
+  "asideHintNoKey": "Binds are live. Open Key Visual again to come back",
+  "welcomeTitle": "Set up Key Visual",
+  "welcomeIntro": "This is a full size keyboard in your OS layout. If yours is different, tell Key Visual which one you have.",
+  "welcomeStep1": "Choose your keyboard type: a standard one, or a split keyboard such as a Corne",
+  "welcomeStep2": "Standard keyboard: pick your OS keyboard layout. Split keyboard: pick your ZMK .keymap file",
+  "welcomeStep3": "Press any combo to see what it does. Esc closes",
+  "welcomeChoose": "Choose my keyboard  (Enter)",
+  "welcomeKeep": "Keep this full size keyboard",
+  "stepType": "Step 1 of 2: keyboard type",
+  "stepXkb": "Step 2 of 2: OS keyboard layout"
 }

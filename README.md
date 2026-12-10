@@ -36,7 +36,7 @@ Then open it from a terminal:
 ~/.config/omarchy/plugins/jeffrey.key-visual/bin/key-visual open
 ```
 
-The first time, it shows a full size keyboard in your OS layout. Pick **Keyboard…** in the header to choose your keyboard type, and for a split keyboard, your ZMK `.keymap` file.
+The first time, a setup card walks you through it: choose your keyboard type, then your OS keyboard layout (standard keyboards) or your ZMK `.keymap` file (split keyboards). You can change it later with **Keyboard…** in the header.
 
 ### Open it with a key
 

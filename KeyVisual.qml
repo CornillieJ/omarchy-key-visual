@@ -70,6 +70,10 @@ Item {
   property string searchText: ""
   property int listCursor: -1
   readonly property bool showBothTwins: savedState.twinMode === "both"
+  // Nothing chosen yet: no boards in the settings and no keyboard picked.
+  readonly property bool firstRun: !(settings.boards && settings.boards.length) && !savedState.custom
+                                   && !savedState.standard && !savedState.setupDone
+  readonly property bool showWelcome: root.firstRun && !root.choosingLayout && root.mode === "" && !root.aside
   // The combo that opens this window, from the user's own bind, for the
   // "come back" hint.
   readonly property string openCombo: {
@@ -756,6 +760,7 @@ Item {
   function handleKey(event) {
     var mods = Model.maskFromQt(event.modifiers)
     if (root.choosingLayout) { root.chooserKey(event); return }
+    if (root.showWelcome && (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)) { root.startFilePick(); return }
     if (event.key === Qt.Key_Q && mods === Model.MOD_SUPER) { root.dismiss(); return }
     if (root.isModifierKey(event)) {
       if (!event.isAutoRepeat) root.noteModifier(event, true)
@@ -848,6 +853,10 @@ Item {
     var list = root.xkbMatches
     for (var i = 0; i < list.length; i++) if (list[i].layout === layout && list[i].variant === (variant || "")) return i
     return 0
+  }
+
+  function skipSetup() {
+    root.saveState({ setupDone: true })
   }
 
   function chooseXkb(entry) {
@@ -1802,6 +1811,100 @@ Item {
           font.pixelSize: Style.font.caption
         }
 
+        // ------------------------------------------------- first run
+        Rectangle {
+          anchors.fill: parent
+          visible: root.showWelcome && root.opened
+          color: Util.alpha(root.background, 0.78)
+          radius: root.cornerRadius
+          MouseArea { anchors.fill: parent }
+
+          Rectangle {
+            anchors.centerIn: parent
+            width: Math.min(parent.width * 0.6, Style.space(520))
+            height: welcome.implicitHeight + Style.spacing.huge * 2
+            radius: Math.max(root.cornerRadius, Style.space(6))
+            color: root.background
+            border.width: 1
+            border.color: Util.alpha(root.accent, 0.6)
+
+            Column {
+              id: welcome
+              anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: Style.spacing.huge }
+              spacing: Style.spacing.lg
+              Text {
+                textFormat: Text.PlainText
+                width: parent.width
+                wrapMode: Text.Wrap
+                text: strings.t("welcomeTitle")
+                color: root.foreground
+                font.family: root.fontFamily
+                font.pixelSize: Style.font.heading
+                font.bold: true
+              }
+              Text {
+                textFormat: Text.PlainText
+                width: parent.width
+                wrapMode: Text.Wrap
+                text: strings.t("welcomeIntro")
+                color: root.foreground
+                opacity: 0.7
+                font.family: root.fontFamily
+                font.pixelSize: Style.font.body
+              }
+              Repeater {
+                model: [strings.t("welcomeStep1"), strings.t("welcomeStep2"), strings.t("welcomeStep3")]
+                Row {
+                  required property var modelData
+                  required property int index
+                  width: welcome.width
+                  spacing: Style.spacing.lg
+                  Rectangle {
+                    width: Style.font.title * 1.5; height: width; radius: width / 2
+                    color: Util.alpha(root.accent, 0.16)
+                    border.width: 1
+                    border.color: Util.alpha(root.accent, 0.7)
+                    Text {
+                      textFormat: Text.PlainText
+                      anchors.centerIn: parent
+                      text: Commons.I18n.formatNumber(parent.parent.index + 1)
+                      color: root.accent
+                      font.family: root.fontFamily
+                      font.pixelSize: Style.font.body
+                      font.bold: true
+                    }
+                  }
+                  Text {
+                    textFormat: Text.PlainText
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: welcome.width - Style.font.title * 1.5 - Style.spacing.lg
+                    wrapMode: Text.Wrap
+                    text: parent.modelData
+                    color: root.foreground
+                    font.family: root.fontFamily
+                    font.pixelSize: Style.font.body
+                  }
+                }
+              }
+              Item { width: 1; height: Style.spacing.sm }
+              Row {
+                spacing: Style.spacing.md
+                Pill {
+                  text: strings.t("welcomeChoose")
+                  icon: "󰌓"
+                  active: true
+                  onClicked: root.startFilePick()
+                }
+                Pill {
+                  text: strings.t("welcomeKeep")
+                  subtle: true
+                  onClicked: root.skipSetup()
+                }
+              }
+            }
+          }
+        }
+
         // ------------------------------------------------ layout chooser
         Rectangle {
           anchors.fill: parent
@@ -1824,6 +1927,18 @@ Item {
               id: chooser
               anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: Style.spacing.huge }
               spacing: Style.spacing.md
+              Text {
+                textFormat: Text.PlainText
+                width: parent.width
+                wrapMode: Text.Wrap
+                text: root.chooserStep === "type" ? strings.t("stepType") : strings.t("stepXkb")
+                color: root.accent
+                font.family: root.fontFamily
+                font.pixelSize: Style.font.caption
+                font.bold: true
+                font.capitalization: Font.AllUppercase
+                font.letterSpacing: 1
+              }
               Text {
                 textFormat: Text.PlainText
                 width: parent.width
