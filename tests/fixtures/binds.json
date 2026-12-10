@@ -1,0 +1,3002 @@
+[
+  {
+    "modmask": 0,
+    "key": "XF86AudioRaiseVolume",
+    "keycode": 0,
+    "description": "Volume up",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(global)"
+  },
+  {
+    "modmask": 0,
+    "key": "XF86AudioLowerVolume",
+    "keycode": 0,
+    "description": "Volume down",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(global)"
+  },
+  {
+    "modmask": 0,
+    "key": "XF86AudioMute",
+    "keycode": 0,
+    "description": "Mute",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(global)"
+  },
+  {
+    "modmask": 0,
+    "key": "XF86AudioMicMute",
+    "keycode": 0,
+    "description": "Mute microphone",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 0,
+    "key": "XF86MonBrightnessUp",
+    "keycode": 0,
+    "description": "Brightness up",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(global)"
+  },
+  {
+    "modmask": 0,
+    "key": "XF86MonBrightnessDown",
+    "keycode": 0,
+    "description": "Brightness down",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(global)"
+  },
+  {
+    "modmask": 1,
+    "key": "XF86MonBrightnessUp",
+    "keycode": 0,
+    "description": "Brightness maximum",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 1,
+    "key": "XF86MonBrightnessDown",
+    "keycode": 0,
+    "description": "Brightness minimum",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 0,
+    "key": "XF86KbdBrightnessUp",
+    "keycode": 0,
+    "description": "Keyboard brightness up",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 0,
+    "key": "XF86KbdBrightnessDown",
+    "keycode": 0,
+    "description": "Keyboard brightness down",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 4,
+    "key": "XF86MonBrightnessDown",
+    "keycode": 0,
+    "description": "Keyboard brightness down",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 4,
+    "key": "XF86MonBrightnessUp",
+    "keycode": 0,
+    "description": "Keyboard brightness up",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 0,
+    "key": "XF86KbdLightOnOff",
+    "keycode": 0,
+    "description": "Keyboard backlight cycle",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 0,
+    "key": "XF86TouchpadToggle",
+    "keycode": 0,
+    "description": "Toggle touchpad",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 0,
+    "key": "XF86TouchpadOn",
+    "keycode": 0,
+    "description": "Enable touchpad",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 0,
+    "key": "XF86TouchpadOff",
+    "keycode": 0,
+    "description": "Disable touchpad",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 8,
+    "key": "XF86AudioRaiseVolume",
+    "keycode": 0,
+    "description": "Volume up precise",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 8,
+    "key": "XF86AudioLowerVolume",
+    "keycode": 0,
+    "description": "Volume down precise",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 8,
+    "key": "XF86MonBrightnessUp",
+    "keycode": 0,
+    "description": "Brightness up precise",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 8,
+    "key": "XF86MonBrightnessDown",
+    "keycode": 0,
+    "description": "Brightness down precise",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 0,
+    "key": "XF86AudioNext",
+    "keycode": 0,
+    "description": "Next track",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(global)"
+  },
+  {
+    "modmask": 8,
+    "key": "XF86AudioPlay",
+    "keycode": 0,
+    "description": "Next track",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(global)"
+  },
+  {
+    "modmask": 0,
+    "key": "XF86AudioPause",
+    "keycode": 0,
+    "description": "Pause",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(global)"
+  },
+  {
+    "modmask": 0,
+    "key": "XF86AudioPlay",
+    "keycode": 0,
+    "description": "Play",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(global)"
+  },
+  {
+    "modmask": 0,
+    "key": "XF86AudioPrev",
+    "keycode": 0,
+    "description": "Previous track",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(global)"
+  },
+  {
+    "modmask": 9,
+    "key": "XF86AudioPlay",
+    "keycode": 0,
+    "description": "Previous track",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(global)"
+  },
+  {
+    "modmask": 0,
+    "key": "XF86Eject",
+    "keycode": 0,
+    "description": "Eject media",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 1,
+    "key": "XF86AudioMute",
+    "keycode": 0,
+    "description": "Switch audio output",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 1,
+    "key": "XF86AudioPause",
+    "keycode": 0,
+    "description": "Switch media source",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 1,
+    "key": "XF86AudioPlay",
+    "keycode": 0,
+    "description": "Switch media source",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 64,
+    "key": "V",
+    "keycode": 0,
+    "description": "Universal paste",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4da9a30b0"
+  },
+  {
+    "modmask": 68,
+    "key": "V",
+    "keycode": 0,
+    "description": "Clipboard manager",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(global)"
+  },
+  {
+    "modmask": 65,
+    "key": "I",
+    "keycode": 0,
+    "description": "Switch input language back",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 4,
+    "key": "SPACE",
+    "keycode": 0,
+    "description": "Direct input for the terminal prefix",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4daa7db20"
+  },
+  {
+    "modmask": 12,
+    "key": "DELETE",
+    "keycode": 0,
+    "description": "Close all windows",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 64,
+    "key": "J",
+    "keycode": 0,
+    "description": "Toggle window split",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(layout)"
+  },
+  {
+    "modmask": 68,
+    "key": "F",
+    "keycode": 0,
+    "description": "Tiled full screen",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 72,
+    "key": "F",
+    "keycode": 0,
+    "description": "Full width",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(fullscreen)"
+  },
+  {
+    "modmask": 72,
+    "key": "Home",
+    "keycode": 0,
+    "description": "Save window width",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 64,
+    "key": "Home",
+    "keycode": 0,
+    "description": "Restore window width",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 72,
+    "key": "L",
+    "keycode": 0,
+    "description": "Cycle workspace layout back",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 0,
+    "key": "XF86Display",
+    "keycode": 0,
+    "description": "Cycle workspace layout",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 64,
+    "key": "",
+    "keycode": 10,
+    "description": "Switch to workspace 1",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4d96c8170"
+  },
+  {
+    "modmask": 73,
+    "key": "",
+    "keycode": 10,
+    "description": "Move window silently to workspace 1",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4d96e0e50"
+  },
+  {
+    "modmask": 64,
+    "key": "",
+    "keycode": 11,
+    "description": "Switch to workspace 2",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4da286b80"
+  },
+  {
+    "modmask": 73,
+    "key": "",
+    "keycode": 11,
+    "description": "Move window silently to workspace 2",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4dae5c630"
+  },
+  {
+    "modmask": 64,
+    "key": "",
+    "keycode": 12,
+    "description": "Switch to workspace 3",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4d972cd50"
+  },
+  {
+    "modmask": 73,
+    "key": "",
+    "keycode": 12,
+    "description": "Move window silently to workspace 3",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4d9ec0fc0"
+  },
+  {
+    "modmask": 64,
+    "key": "",
+    "keycode": 13,
+    "description": "Switch to workspace 4",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4da057380"
+  },
+  {
+    "modmask": 73,
+    "key": "",
+    "keycode": 13,
+    "description": "Move window silently to workspace 4",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4daa113b0"
+  },
+  {
+    "modmask": 64,
+    "key": "",
+    "keycode": 14,
+    "description": "Switch to workspace 5",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4dadf8470"
+  },
+  {
+    "modmask": 73,
+    "key": "",
+    "keycode": 14,
+    "description": "Move window silently to workspace 5",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4d976f050"
+  },
+  {
+    "modmask": 64,
+    "key": "",
+    "keycode": 15,
+    "description": "Switch to workspace 6",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4dac32280"
+  },
+  {
+    "modmask": 73,
+    "key": "",
+    "keycode": 15,
+    "description": "Move window silently to workspace 6",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4dad28920"
+  },
+  {
+    "modmask": 64,
+    "key": "",
+    "keycode": 16,
+    "description": "Switch to workspace 7",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4da3333a0"
+  },
+  {
+    "modmask": 73,
+    "key": "",
+    "keycode": 16,
+    "description": "Move window silently to workspace 7",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4da9104d0"
+  },
+  {
+    "modmask": 64,
+    "key": "",
+    "keycode": 17,
+    "description": "Switch to workspace 8",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4d9701de0"
+  },
+  {
+    "modmask": 73,
+    "key": "",
+    "keycode": 17,
+    "description": "Move window silently to workspace 8",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4da333440"
+  },
+  {
+    "modmask": 64,
+    "key": "",
+    "keycode": 18,
+    "description": "Switch to workspace 9",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4d96df600"
+  },
+  {
+    "modmask": 73,
+    "key": "",
+    "keycode": 18,
+    "description": "Move window silently to workspace 9",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4d96a0e10"
+  },
+  {
+    "modmask": 64,
+    "key": "",
+    "keycode": 19,
+    "description": "Switch to workspace 10",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4d97751a0"
+  },
+  {
+    "modmask": 73,
+    "key": "",
+    "keycode": 19,
+    "description": "Move window silently to workspace 10",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4dabf77f0"
+  },
+  {
+    "modmask": 72,
+    "key": "S",
+    "keycode": 0,
+    "description": "Move window to scratchpad",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(move)"
+  },
+  {
+    "modmask": 64,
+    "key": "",
+    "keycode": 49,
+    "description": "Toggle Quake console",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(toggle_special)"
+  },
+  {
+    "modmask": 65,
+    "key": "",
+    "keycode": 49,
+    "description": "Move window to Quake console",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(move)"
+  },
+  {
+    "modmask": 64,
+    "key": "TAB",
+    "keycode": 0,
+    "description": "Next workspace",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(focus)"
+  },
+  {
+    "modmask": 65,
+    "key": "TAB",
+    "keycode": 0,
+    "description": "Previous workspace",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(focus)"
+  },
+  {
+    "modmask": 68,
+    "key": "TAB",
+    "keycode": 0,
+    "description": "Former workspace",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(focus)"
+  },
+  {
+    "modmask": 73,
+    "key": "LEFT",
+    "keycode": 0,
+    "description": "Move workspace to left monitor",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4daef4520"
+  },
+  {
+    "modmask": 73,
+    "key": "RIGHT",
+    "keycode": 0,
+    "description": "Move workspace to right monitor",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4dadd0cd0"
+  },
+  {
+    "modmask": 73,
+    "key": "UP",
+    "keycode": 0,
+    "description": "Move workspace to up monitor",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4dabfc140"
+  },
+  {
+    "modmask": 73,
+    "key": "DOWN",
+    "keycode": 0,
+    "description": "Move workspace to down monitor",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4daa15a70"
+  },
+  {
+    "modmask": 69,
+    "key": "LEFT",
+    "keycode": 0,
+    "description": "Move window to left monitor",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4da273f20"
+  },
+  {
+    "modmask": 69,
+    "key": "RIGHT",
+    "keycode": 0,
+    "description": "Move window to right monitor",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4dacb4ca0"
+  },
+  {
+    "modmask": 69,
+    "key": "UP",
+    "keycode": 0,
+    "description": "Move window to up monitor",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4da3b5510"
+  },
+  {
+    "modmask": 69,
+    "key": "DOWN",
+    "keycode": 0,
+    "description": "Move window to down monitor",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4da2744c0"
+  },
+  {
+    "modmask": 65,
+    "key": "LEFT",
+    "keycode": 0,
+    "description": "Swap window to the left",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(swap)"
+  },
+  {
+    "modmask": 65,
+    "key": "RIGHT",
+    "keycode": 0,
+    "description": "Swap window to the right",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(swap)"
+  },
+  {
+    "modmask": 65,
+    "key": "UP",
+    "keycode": 0,
+    "description": "Swap window up",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(swap)"
+  },
+  {
+    "modmask": 65,
+    "key": "DOWN",
+    "keycode": 0,
+    "description": "Swap window down",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(swap)"
+  },
+  {
+    "modmask": 9,
+    "key": "TAB",
+    "keycode": 0,
+    "description": "Reveal active window on top",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(alter_zorder)"
+  },
+  {
+    "modmask": 8,
+    "key": "TAB",
+    "keycode": 0,
+    "description": "Focus on next window",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(cycle_next)"
+  },
+  {
+    "modmask": 9,
+    "key": "TAB",
+    "keycode": 0,
+    "description": "Focus on previous window",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(cycle_next)"
+  },
+  {
+    "modmask": 8,
+    "key": "TAB",
+    "keycode": 0,
+    "description": "Reveal active window on top",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(bring_to_top)"
+  },
+  {
+    "modmask": 12,
+    "key": "TAB",
+    "keycode": 0,
+    "description": "Focus on next monitor",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(focus)"
+  },
+  {
+    "modmask": 13,
+    "key": "TAB",
+    "keycode": 0,
+    "description": "Focus on previous monitor",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(focus)"
+  },
+  {
+    "modmask": 64,
+    "key": "",
+    "keycode": 20,
+    "description": "Expand window left",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(resize)"
+  },
+  {
+    "modmask": 64,
+    "key": "",
+    "keycode": 21,
+    "description": "Shrink window left",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(resize)"
+  },
+  {
+    "modmask": 65,
+    "key": "",
+    "keycode": 20,
+    "description": "Shrink window up",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(resize)"
+  },
+  {
+    "modmask": 65,
+    "key": "",
+    "keycode": 21,
+    "description": "Expand window down",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(resize)"
+  },
+  {
+    "modmask": 72,
+    "key": "",
+    "keycode": 20,
+    "description": "Expand window left a little",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(resize)"
+  },
+  {
+    "modmask": 72,
+    "key": "",
+    "keycode": 21,
+    "description": "Shrink window left a little",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(resize)"
+  },
+  {
+    "modmask": 73,
+    "key": "",
+    "keycode": 20,
+    "description": "Shrink window up a little",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(resize)"
+  },
+  {
+    "modmask": 73,
+    "key": "",
+    "keycode": 21,
+    "description": "Expand window down a little",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(resize)"
+  },
+  {
+    "modmask": 68,
+    "key": "",
+    "keycode": 20,
+    "description": "Expand window left a lot",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(resize)"
+  },
+  {
+    "modmask": 68,
+    "key": "",
+    "keycode": 21,
+    "description": "Shrink window left a lot",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(resize)"
+  },
+  {
+    "modmask": 69,
+    "key": "",
+    "keycode": 20,
+    "description": "Shrink window up a lot",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(resize)"
+  },
+  {
+    "modmask": 69,
+    "key": "",
+    "keycode": 21,
+    "description": "Expand window down a lot",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(resize)"
+  },
+  {
+    "modmask": 64,
+    "key": "mouse_down",
+    "keycode": 0,
+    "description": "Scroll active workspace forward",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(focus)"
+  },
+  {
+    "modmask": 64,
+    "key": "mouse_up",
+    "keycode": 0,
+    "description": "Scroll active workspace backward",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(focus)"
+  },
+  {
+    "modmask": 64,
+    "key": "mouse:272",
+    "keycode": 0,
+    "description": "Move window",
+    "has_description": true,
+    "submap": "",
+    "mouse": true,
+    "dispatcher": "HL.Dispatcher(drag)"
+  },
+  {
+    "modmask": 64,
+    "key": "mouse:273",
+    "keycode": 0,
+    "description": "Resize window",
+    "has_description": true,
+    "submap": "",
+    "mouse": true,
+    "dispatcher": "HL.Dispatcher(resize)"
+  },
+  {
+    "modmask": 72,
+    "key": "G",
+    "keycode": 0,
+    "description": "Move active window out of group",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(move)"
+  },
+  {
+    "modmask": 72,
+    "key": "LEFT",
+    "keycode": 0,
+    "description": "Move window to group on left",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(move)"
+  },
+  {
+    "modmask": 72,
+    "key": "RIGHT",
+    "keycode": 0,
+    "description": "Move window to group on right",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(move)"
+  },
+  {
+    "modmask": 72,
+    "key": "UP",
+    "keycode": 0,
+    "description": "Move window to group on top",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(move)"
+  },
+  {
+    "modmask": 72,
+    "key": "DOWN",
+    "keycode": 0,
+    "description": "Move window to group on bottom",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(move)"
+  },
+  {
+    "modmask": 72,
+    "key": "TAB",
+    "keycode": 0,
+    "description": "Next window in group",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(next)"
+  },
+  {
+    "modmask": 73,
+    "key": "TAB",
+    "keycode": 0,
+    "description": "Previous window in group",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(prev)"
+  },
+  {
+    "modmask": 68,
+    "key": "LEFT",
+    "keycode": 0,
+    "description": "Move grouped window focus left",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(prev)"
+  },
+  {
+    "modmask": 68,
+    "key": "RIGHT",
+    "keycode": 0,
+    "description": "Move grouped window focus right",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(next)"
+  },
+  {
+    "modmask": 72,
+    "key": "mouse_down",
+    "keycode": 0,
+    "description": "Next window in group",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(next)"
+  },
+  {
+    "modmask": 72,
+    "key": "mouse_up",
+    "keycode": 0,
+    "description": "Previous window in group",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(prev)"
+  },
+  {
+    "modmask": 72,
+    "key": "",
+    "keycode": 10,
+    "description": "Switch to group window 1",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(active)"
+  },
+  {
+    "modmask": 72,
+    "key": "",
+    "keycode": 11,
+    "description": "Switch to group window 2",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(active)"
+  },
+  {
+    "modmask": 72,
+    "key": "",
+    "keycode": 12,
+    "description": "Switch to group window 3",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(active)"
+  },
+  {
+    "modmask": 72,
+    "key": "",
+    "keycode": 13,
+    "description": "Switch to group window 4",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(active)"
+  },
+  {
+    "modmask": 72,
+    "key": "",
+    "keycode": 14,
+    "description": "Switch to group window 5",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(active)"
+  },
+  {
+    "modmask": 72,
+    "key": "SLASH",
+    "keycode": 0,
+    "description": "Monitor scaling down",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 64,
+    "key": "SPACE",
+    "keycode": 0,
+    "description": "Omarchy menu",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(global)"
+  },
+  {
+    "modmask": 72,
+    "key": "SPACE",
+    "keycode": 0,
+    "description": "Apps",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(global)"
+  },
+  {
+    "modmask": 68,
+    "key": "C",
+    "keycode": 0,
+    "description": "Capture menu",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(global)"
+  },
+  {
+    "modmask": 68,
+    "key": "H",
+    "keycode": 0,
+    "description": "Hardware menu",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(global)"
+  },
+  {
+    "modmask": 65,
+    "key": "",
+    "keycode": 201,
+    "description": "Omarchy menu",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(global)"
+  },
+  {
+    "modmask": 64,
+    "key": "ESCAPE",
+    "keycode": 0,
+    "description": "System menu",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(global)"
+  },
+  {
+    "modmask": 0,
+    "key": "XF86PowerOff",
+    "keycode": 0,
+    "description": "Power menu",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(global)"
+  },
+  {
+    "modmask": 64,
+    "key": "K",
+    "keycode": 0,
+    "description": "Keybindings",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(global)"
+  },
+  {
+    "modmask": 72,
+    "key": "K",
+    "keycode": 0,
+    "description": "Tmux keybindings",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 68,
+    "key": "K",
+    "keycode": 0,
+    "description": "Herdr keybindings",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 65,
+    "key": "SPACE",
+    "keycode": 0,
+    "description": "Toggle top bar",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 68,
+    "key": "SPACE",
+    "keycode": 0,
+    "description": "Background switcher",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(global)"
+  },
+  {
+    "modmask": 68,
+    "key": "W",
+    "keycode": 0,
+    "description": "Background switcher",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(global)"
+  },
+  {
+    "modmask": 69,
+    "key": "SPACE",
+    "keycode": 0,
+    "description": "Theme menu",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(global)"
+  },
+  {
+    "modmask": 64,
+    "key": "BACKSPACE",
+    "keycode": 0,
+    "description": "Toggle transparency on a window",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 65,
+    "key": "BACKSPACE",
+    "keycode": 0,
+    "description": "Toggle window gaps",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 68,
+    "key": "BACKSPACE",
+    "keycode": 0,
+    "description": "Toggle single-window square aspect",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 76,
+    "key": "F",
+    "keycode": 0,
+    "description": "Toggle full screen desktop",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 65,
+    "key": "comma",
+    "keycode": 0,
+    "description": "Dismiss all notifications",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(global)"
+  },
+  {
+    "modmask": 68,
+    "key": "comma",
+    "keycode": 0,
+    "description": "Control notifications with the keyboard",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(global)"
+  },
+  {
+    "modmask": 72,
+    "key": "comma",
+    "keycode": 0,
+    "description": "Dismiss last notification",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(global)"
+  },
+  {
+    "modmask": 73,
+    "key": "comma",
+    "keycode": 0,
+    "description": "Open notification history",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(global)"
+  },
+  {
+    "modmask": 76,
+    "key": "comma",
+    "keycode": 0,
+    "description": "Toggle silencing notifications",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(global)"
+  },
+  {
+    "modmask": 68,
+    "key": "Delete",
+    "keycode": 0,
+    "description": "Toggle laptop display",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 76,
+    "key": "Delete",
+    "keycode": 0,
+    "description": "Toggle laptop display mirroring",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 0,
+    "key": "switch:on:Lid Switch",
+    "keycode": 0,
+    "description": "",
+    "has_description": false,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 0,
+    "key": "switch:off:Lid Switch",
+    "keycode": 0,
+    "description": "",
+    "has_description": false,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 0,
+    "key": "switch:on:Apple SMC power/lid events",
+    "keycode": 0,
+    "description": "",
+    "has_description": false,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 0,
+    "key": "switch:off:Apple SMC power/lid events",
+    "keycode": 0,
+    "description": "",
+    "has_description": false,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 0,
+    "key": "switch:on:cros_ec_buttons",
+    "keycode": 0,
+    "description": "",
+    "has_description": false,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 0,
+    "key": "switch:off:cros_ec_buttons",
+    "keycode": 0,
+    "description": "",
+    "has_description": false,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 0,
+    "key": "PRINT",
+    "keycode": 0,
+    "description": "Screenshot",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 76,
+    "key": "C",
+    "keycode": 0,
+    "description": "Screenshot",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 77,
+    "key": "C",
+    "keycode": 0,
+    "description": "Screenrecording with no audio",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 8,
+    "key": "PRINT",
+    "keycode": 0,
+    "description": "Screenrecording",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 72,
+    "key": "",
+    "keycode": 34,
+    "description": "Make webcam overlay smaller",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 72,
+    "key": "",
+    "keycode": 35,
+    "description": "Make webcam overlay larger",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 64,
+    "key": "PRINT",
+    "keycode": 0,
+    "description": "Color picker",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 68,
+    "key": "PRINT",
+    "keycode": 0,
+    "description": "Extract text (OCR) from screenshot",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 68,
+    "key": "PERIOD",
+    "keycode": 0,
+    "description": "Transcode",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 76,
+    "key": "R",
+    "keycode": 0,
+    "description": "Show reminders",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 69,
+    "key": "R",
+    "keycode": 0,
+    "description": "Clear reminders",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 76,
+    "key": "T",
+    "keycode": 0,
+    "description": "Show time",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 76,
+    "key": "B",
+    "keycode": 0,
+    "description": "Show battery remaining",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 76,
+    "key": "W",
+    "keycode": 0,
+    "description": "Toggle weather",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 69,
+    "key": "A",
+    "keycode": 0,
+    "description": "Agent",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 68,
+    "key": "B",
+    "keycode": 0,
+    "description": "Bluetooth",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(global)"
+  },
+  {
+    "modmask": 76,
+    "key": "D",
+    "keycode": 0,
+    "description": "Calendar",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(global)"
+  },
+  {
+    "modmask": 76,
+    "key": "E",
+    "keycode": 0,
+    "description": "World clock",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(global)"
+  },
+  {
+    "modmask": 68,
+    "key": "P",
+    "keycode": 0,
+    "description": "Power",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(global)"
+  },
+  {
+    "modmask": 68,
+    "key": "Z",
+    "keycode": 0,
+    "description": "Zoom in",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4da24db80"
+  },
+  {
+    "modmask": 76,
+    "key": "Z",
+    "keycode": 0,
+    "description": "Reset zoom",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4da2ee980"
+  },
+  {
+    "modmask": 68,
+    "key": "L",
+    "keycode": 0,
+    "description": "Lock system",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 8,
+    "key": "SPACE",
+    "keycode": 0,
+    "description": "Toggle dictation",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 8,
+    "key": "Alt_R",
+    "keycode": 0,
+    "description": "Start dictation (push-to-talk)",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4daad9b40"
+  },
+  {
+    "modmask": 8,
+    "key": "Alt_R",
+    "keycode": 0,
+    "description": "Stop dictation (push-to-talk)",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4dac6c080"
+  },
+  {
+    "modmask": 64,
+    "key": "RETURN",
+    "keycode": 0,
+    "description": "Terminal",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4da940620"
+  },
+  {
+    "modmask": 65,
+    "key": "RETURN",
+    "keycode": 0,
+    "description": "Browser",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 65,
+    "key": "F",
+    "keycode": 0,
+    "description": "File manager",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 73,
+    "key": "F",
+    "keycode": 0,
+    "description": "File manager (cwd)",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 65,
+    "key": "B",
+    "keycode": 0,
+    "description": "Browser",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 73,
+    "key": "B",
+    "keycode": 0,
+    "description": "Browser (private)",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 65,
+    "key": "N",
+    "keycode": 0,
+    "description": "Editor",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 72,
+    "key": "RETURN",
+    "keycode": 0,
+    "description": "Tmux",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 65,
+    "key": "Q",
+    "keycode": 0,
+    "description": "Calculator",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 0,
+    "key": "XF86Calculator",
+    "keycode": 0,
+    "description": "Calculator",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 73,
+    "key": "M",
+    "keycode": 0,
+    "description": "Music TUI",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 65,
+    "key": "O",
+    "keycode": 0,
+    "description": "Obsidian",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 65,
+    "key": "W",
+    "keycode": 0,
+    "description": "Omawrite",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 65,
+    "key": "SLASH",
+    "keycode": 0,
+    "description": "Passwords",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 65,
+    "key": "M",
+    "keycode": 0,
+    "description": "Music",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 65,
+    "key": "G",
+    "keycode": 0,
+    "description": "Signal",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 65,
+    "key": "C",
+    "keycode": 0,
+    "description": "Calendar",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 65,
+    "key": "E",
+    "keycode": 0,
+    "description": "Email",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 73,
+    "key": "E",
+    "keycode": 0,
+    "description": "New email",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 65,
+    "key": "Y",
+    "keycode": 0,
+    "description": "YouTube",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 73,
+    "key": "G",
+    "keycode": 0,
+    "description": "WhatsApp",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 69,
+    "key": "G",
+    "keycode": 0,
+    "description": "Google Messages",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 65,
+    "key": "P",
+    "keycode": 0,
+    "description": "Google Photos",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 65,
+    "key": "X",
+    "keycode": 0,
+    "description": "X",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 73,
+    "key": "X",
+    "keycode": 0,
+    "description": "X Post",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 64,
+    "key": "COMMA",
+    "keycode": 0,
+    "description": "Special Characters",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 64,
+    "key": "P",
+    "keycode": 0,
+    "description": "Earbuds",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 64,
+    "key": "A",
+    "keycode": 0,
+    "description": "Workspace 1",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4daa137b0"
+  },
+  {
+    "modmask": 64,
+    "key": "R",
+    "keycode": 0,
+    "description": "Workspace 2",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4dac5c360"
+  },
+  {
+    "modmask": 64,
+    "key": "S",
+    "keycode": 0,
+    "description": "Workspace 3",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4daed3180"
+  },
+  {
+    "modmask": 64,
+    "key": "T",
+    "keycode": 0,
+    "description": "Workspace 4",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4da0311d0"
+  },
+  {
+    "modmask": 64,
+    "key": "D",
+    "keycode": 0,
+    "description": "Workspace 5",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4da24cd00"
+  },
+  {
+    "modmask": 64,
+    "key": "C",
+    "keycode": 0,
+    "description": "Blip",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 68,
+    "key": "A",
+    "keycode": 0,
+    "description": "Move window to workspace 1",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4d96fba00"
+  },
+  {
+    "modmask": 68,
+    "key": "R",
+    "keycode": 0,
+    "description": "Move window to workspace 2",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4daa704e0"
+  },
+  {
+    "modmask": 68,
+    "key": "S",
+    "keycode": 0,
+    "description": "Move window to workspace 3",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4dade30c0"
+  },
+  {
+    "modmask": 68,
+    "key": "T",
+    "keycode": 0,
+    "description": "Move window to workspace 4",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4d9f0c9e0"
+  },
+  {
+    "modmask": 68,
+    "key": "D",
+    "keycode": 0,
+    "description": "Move window to workspace 5",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4da9a4470"
+  },
+  {
+    "modmask": 65,
+    "key": "A",
+    "keycode": 0,
+    "description": "Audio",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 65,
+    "key": "R",
+    "keycode": 0,
+    "description": "Set reminder",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 65,
+    "key": "S",
+    "keycode": 0,
+    "description": "Share",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 65,
+    "key": "T",
+    "keycode": 0,
+    "description": "Activity",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 65,
+    "key": "D",
+    "keycode": 0,
+    "description": "Display",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 68,
+    "key": "",
+    "keycode": 10,
+    "description": "Move window to workspace 1",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4da887d70"
+  },
+  {
+    "modmask": 68,
+    "key": "",
+    "keycode": 11,
+    "description": "Move window to workspace 2",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4dad58c80"
+  },
+  {
+    "modmask": 68,
+    "key": "",
+    "keycode": 12,
+    "description": "Move window to workspace 3",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4d977e210"
+  },
+  {
+    "modmask": 68,
+    "key": "",
+    "keycode": 13,
+    "description": "Move window to workspace 4",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4dadf9fe0"
+  },
+  {
+    "modmask": 68,
+    "key": "",
+    "keycode": 14,
+    "description": "Move window to workspace 5",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4daf08540"
+  },
+  {
+    "modmask": 68,
+    "key": "",
+    "keycode": 15,
+    "description": "Move window to workspace 6",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4d9e30930"
+  },
+  {
+    "modmask": 68,
+    "key": "",
+    "keycode": 16,
+    "description": "Move window to workspace 7",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4d9d44980"
+  },
+  {
+    "modmask": 68,
+    "key": "",
+    "keycode": 17,
+    "description": "Move window to workspace 8",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4daa8fce0"
+  },
+  {
+    "modmask": 68,
+    "key": "",
+    "keycode": 18,
+    "description": "Move window to workspace 9",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4dac11d10"
+  },
+  {
+    "modmask": 68,
+    "key": "",
+    "keycode": 19,
+    "description": "Move window to workspace 10",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4dacbfbe0"
+  },
+  {
+    "modmask": 65,
+    "key": "",
+    "keycode": 10,
+    "description": "Bar panel 1",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 65,
+    "key": "",
+    "keycode": 11,
+    "description": "Bar panel 2",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 65,
+    "key": "",
+    "keycode": 12,
+    "description": "Bar panel 3",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 65,
+    "key": "",
+    "keycode": 13,
+    "description": "Bar panel 4",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 65,
+    "key": "",
+    "keycode": 14,
+    "description": "Bar panel 5",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 65,
+    "key": "",
+    "keycode": 15,
+    "description": "Bar panel 6",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 65,
+    "key": "",
+    "keycode": 16,
+    "description": "Bar panel 7",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 65,
+    "key": "",
+    "keycode": 17,
+    "description": "Bar panel 8",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 65,
+    "key": "",
+    "keycode": 18,
+    "description": "Bar panel 9",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 73,
+    "key": "A",
+    "keycode": 0,
+    "description": "Move window silently to workspace 1",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4dae583a0"
+  },
+  {
+    "modmask": 73,
+    "key": "R",
+    "keycode": 0,
+    "description": "Move window silently to workspace 2",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4d96e6d10"
+  },
+  {
+    "modmask": 73,
+    "key": "S",
+    "keycode": 0,
+    "description": "Move window silently to workspace 3",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4da23c3d0"
+  },
+  {
+    "modmask": 73,
+    "key": "T",
+    "keycode": 0,
+    "description": "Move window silently to workspace 4",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4d9d4a2b0"
+  },
+  {
+    "modmask": 73,
+    "key": "D",
+    "keycode": 0,
+    "description": "Move window silently to workspace 5",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4daead660"
+  },
+  {
+    "modmask": 68,
+    "key": "SEMICOLON",
+    "keycode": 0,
+    "description": "Toggle Omanote",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 72,
+    "key": "Alt_L",
+    "keycode": 0,
+    "description": "Toggle shelf (special workspace)",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(toggle_special)"
+  },
+  {
+    "modmask": 76,
+    "key": "Alt_L",
+    "keycode": 0,
+    "description": "Move window to shelf (special workspace)",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(move)"
+  },
+  {
+    "modmask": 64,
+    "key": "N",
+    "keycode": 0,
+    "description": "Focus on left window",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(focus)"
+  },
+  {
+    "modmask": 64,
+    "key": "O",
+    "keycode": 0,
+    "description": "Focus on right window",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(focus)"
+  },
+  {
+    "modmask": 64,
+    "key": "I",
+    "keycode": 0,
+    "description": "Focus on above window",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(focus)"
+  },
+  {
+    "modmask": 64,
+    "key": "E",
+    "keycode": 0,
+    "description": "Focus on below window",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(focus)"
+  },
+  {
+    "modmask": 64,
+    "key": "LEFT",
+    "keycode": 0,
+    "description": "Move window left",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4daed6b30"
+  },
+  {
+    "modmask": 64,
+    "key": "RIGHT",
+    "keycode": 0,
+    "description": "Move window right",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4da2732c0"
+  },
+  {
+    "modmask": 64,
+    "key": "UP",
+    "keycode": 0,
+    "description": "Move window up",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4d9f13520"
+  },
+  {
+    "modmask": 64,
+    "key": "DOWN",
+    "keycode": 0,
+    "description": "Move window down",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4dac4d940"
+  },
+  {
+    "modmask": 64,
+    "key": "F",
+    "keycode": 0,
+    "description": "Toggle floating",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(float)"
+  },
+  {
+    "modmask": 64,
+    "key": "M",
+    "keycode": 0,
+    "description": "Full screen",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(fullscreen)"
+  },
+  {
+    "modmask": 68,
+    "key": "N",
+    "keycode": 0,
+    "description": "Grow window left",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(resize)"
+  },
+  {
+    "modmask": 68,
+    "key": "O",
+    "keycode": 0,
+    "description": "Grow window right",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(resize)"
+  },
+  {
+    "modmask": 68,
+    "key": "I",
+    "keycode": 0,
+    "description": "Grow window up",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(resize)"
+  },
+  {
+    "modmask": 68,
+    "key": "E",
+    "keycode": 0,
+    "description": "Grow window down",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(resize)"
+  },
+  {
+    "modmask": 68,
+    "key": "RETURN",
+    "keycode": 0,
+    "description": "Toggle menu",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 64,
+    "key": "U",
+    "keycode": 0,
+    "description": "Trigger  menu",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 64,
+    "key": "Q",
+    "keycode": 0,
+    "description": "Close window",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(close)"
+  },
+  {
+    "modmask": 64,
+    "key": "W",
+    "keycode": 0,
+    "description": "Select wallpaper",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 64,
+    "key": "Y",
+    "keycode": 0,
+    "description": "Select Theme",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 64,
+    "key": "B",
+    "keycode": 0,
+    "description": "Browser (Firefox)",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 64,
+    "key": "X",
+    "keycode": 0,
+    "description": "File manager",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 64,
+    "key": "SLASH",
+    "keycode": 0,
+    "description": "Terminal",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 64,
+    "key": "SEMICOLON",
+    "keycode": 0,
+    "description": "Toggle window opacity",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4dae27720"
+  },
+  {
+    "modmask": 64,
+    "key": "Z",
+    "keycode": 0,
+    "description": "Toggle window pinned to all workspaces",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4da905410"
+  },
+  {
+    "modmask": 64,
+    "key": "mouse:272",
+    "keycode": 0,
+    "description": "Show window info",
+    "has_description": true,
+    "submap": "",
+    "mouse": true,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 64,
+    "key": "mouse:273",
+    "keycode": 0,
+    "description": "Show window info (resize)",
+    "has_description": true,
+    "submap": "",
+    "mouse": true,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 64,
+    "key": "L",
+    "keycode": 0,
+    "description": "Rotate workspace layout",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 68,
+    "key": "mouse_up",
+    "keycode": 0,
+    "description": "Zoom stretched window in",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4dade0b10"
+  },
+  {
+    "modmask": 68,
+    "key": "mouse_down",
+    "keycode": 0,
+    "description": "Zoom stretched window out",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4da2eb280"
+  },
+  {
+    "modmask": 64,
+    "key": "G",
+    "keycode": 0,
+    "description": "Gamify",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 68,
+    "key": "X",
+    "keycode": 0,
+    "description": "Toggle dictation",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 0,
+    "key": "F9",
+    "keycode": 0,
+    "description": "Start dictation (push-to-talk)",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4daf50e20"
+  },
+  {
+    "modmask": 0,
+    "key": "F9",
+    "keycode": 0,
+    "description": "Stop dictation (push-to-talk)",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "function: 0x55d4da9598a0"
+  },
+  {
+    "modmask": 72,
+    "key": "P",
+    "keycode": 0,
+    "description": "Phone screen button",
+    "has_description": true,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 0,
+    "key": "mouse:273",
+    "keycode": 0,
+    "description": "",
+    "has_description": false,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(exec_cmd)"
+  },
+  {
+    "modmask": 0,
+    "key": "mouse:272",
+    "keycode": 0,
+    "description": "",
+    "has_description": false,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(global)"
+  },
+  {
+    "modmask": 0,
+    "key": "mouse:272",
+    "keycode": 0,
+    "description": "",
+    "has_description": false,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(global)"
+  },
+  {
+    "modmask": 1,
+    "key": "Left",
+    "keycode": 0,
+    "description": "",
+    "has_description": false,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(global)"
+  },
+  {
+    "modmask": 1,
+    "key": "Right",
+    "keycode": 0,
+    "description": "",
+    "has_description": false,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(global)"
+  },
+  {
+    "modmask": 1,
+    "key": "Up",
+    "keycode": 0,
+    "description": "",
+    "has_description": false,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(global)"
+  },
+  {
+    "modmask": 1,
+    "key": "Down",
+    "keycode": 0,
+    "description": "",
+    "has_description": false,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(global)"
+  },
+  {
+    "modmask": 1,
+    "key": "Home",
+    "keycode": 0,
+    "description": "",
+    "has_description": false,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(global)"
+  },
+  {
+    "modmask": 1,
+    "key": "End",
+    "keycode": 0,
+    "description": "",
+    "has_description": false,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(global)"
+  },
+  {
+    "modmask": 1,
+    "key": "Page_Up",
+    "keycode": 0,
+    "description": "",
+    "has_description": false,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(global)"
+  },
+  {
+    "modmask": 1,
+    "key": "Page_Down",
+    "keycode": 0,
+    "description": "",
+    "has_description": false,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(global)"
+  },
+  {
+    "modmask": 5,
+    "key": "Left",
+    "keycode": 0,
+    "description": "",
+    "has_description": false,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(global)"
+  },
+  {
+    "modmask": 5,
+    "key": "Right",
+    "keycode": 0,
+    "description": "",
+    "has_description": false,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(global)"
+  },
+  {
+    "modmask": 5,
+    "key": "Up",
+    "keycode": 0,
+    "description": "",
+    "has_description": false,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(global)"
+  },
+  {
+    "modmask": 5,
+    "key": "Down",
+    "keycode": 0,
+    "description": "",
+    "has_description": false,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(global)"
+  },
+  {
+    "modmask": 5,
+    "key": "Home",
+    "keycode": 0,
+    "description": "",
+    "has_description": false,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(global)"
+  },
+  {
+    "modmask": 5,
+    "key": "End",
+    "keycode": 0,
+    "description": "",
+    "has_description": false,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(global)"
+  },
+  {
+    "modmask": 5,
+    "key": "Page_Up",
+    "keycode": 0,
+    "description": "",
+    "has_description": false,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(global)"
+  },
+  {
+    "modmask": 5,
+    "key": "Page_Down",
+    "keycode": 0,
+    "description": "",
+    "has_description": false,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(global)"
+  },
+  {
+    "modmask": 4,
+    "key": "a",
+    "keycode": 0,
+    "description": "",
+    "has_description": false,
+    "submap": "",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(global)"
+  },
+  {
+    "modmask": 0,
+    "key": "ESCAPE",
+    "keycode": 0,
+    "description": "",
+    "has_description": false,
+    "submap": "key-visual",
+    "mouse": false,
+    "dispatcher": "HL.Dispatcher(submap)"
+  }
+]
