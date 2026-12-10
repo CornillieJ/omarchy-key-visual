@@ -21,7 +21,7 @@ Both sources are read live each time the window opens: `hyprctl binds -j` for th
 | Ctrl+Tab | Next board |
 | Any combo | Look it up |
 | / / | Search descriptions (↑ ↓ move, Enter keeps, Esc ends) |
-| Esc or SUPER+Q | Close |
+| Esc or SUPER+Q | Close (while searching or picking a keyboard, Esc steps back instead) |
 
 While the window is open, Hyprland is switched into a `key-visual` mode where only Esc and SUPER+Q do anything, so a combo you press to look up never runs its bind. Esc and SUPER+Q reset that mode in Hyprland itself, so a crashed shell can't leave you without binds.
 

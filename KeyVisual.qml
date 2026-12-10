@@ -147,6 +147,11 @@ Item {
     else root.open("{}")
   }
 
+  // While searching or picking a keyboard, Esc belongs to the window, so
+  // Hyprland switches to the mode where only SUPER+Q closes.
+  readonly property bool escapeInside: root.searching || root.choosingLayout
+  onEscapeInsideChanged: if (root.opened) Quickshell.execDetached(root.escapeInside ? [root.helper, "enter", "inner"] : [root.helper, "enter"])
+
   Component.onDestruction: if (root.opened) Quickshell.execDetached([root.helper, "leave"])
 
   // --------------------------------------------------------------- boards
