@@ -883,7 +883,8 @@ Item {
 
   Process {
     id: stockProc
-    command: ["sh", "-c", "cat /usr/share/omarchy/default/hypr/bindings/*.lua"]
+    // jis.lua only applies to Japanese keyboards.
+    command: ["sh", "-c", "for f in /usr/share/omarchy/default/hypr/bindings/*.lua; do [ \"${f##*/}\" = jis.lua ] || cat \"$f\"; done"]
     stdout: StdioCollector { waitForEnd: true; onStreamFinished: root.stockBinds = Model.parseStockBinds(text) }
   }
 
