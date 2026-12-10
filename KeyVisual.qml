@@ -251,6 +251,7 @@ Item {
   }
 
   function rebuildList() {
+    if (root.selection) { root.rebuildKeyList(); return }
     var rows = []
     var filter = root.heldMods
     var shown = 0
@@ -278,7 +279,29 @@ Item {
     root.scrollToSelection()
   }
 
-  onHeldModsChanged: if (root.ready) root.rebuildList()
+  // A looked-up key: every combo on that key, the pressed one highlighted.
+  function rebuildKeyList() {
+    var sel = root.selection
+    var position = sel.positions.length ? sel.positions[0] : -1
+    var list = (root.bindIndex[sel.key] || []).slice().sort(function(a, b) { return Model.comboRank(a.mods) - Model.comboRank(b.mods) })
+    var rows = [{ type: "header", text: strings.t("allOnKey").arg(Model.keyLabel(sel.key)) + "  ·  " + list.length }]
+    list.forEach(function(b) {
+      rows.push({ type: "bind", key: b.key, mods: b.mods, position: position, combo: Model.comboLabel(b.mods, b.key), description: b.description })
+    })
+    if (!list.length) rows.push({ type: "empty", text: strings.t("noBindsOnKey").arg(Model.keyLabel(sel.key)) })
+    rows.push({ type: "empty", text: strings.t("backToLayer") })
+    root.listRows = rows
+    Qt.callLater(function() { bindList.positionViewAtBeginning() })
+    root.scrollToSelection()
+  }
+
+  function clearSelection() {
+    if (!root.selection) return
+    root.selection = null
+    root.rebuildList()
+  }
+
+  onHeldModsChanged: if (root.ready && !root.selection) root.rebuildList()
   onLayerIndexChanged: if (root.ready) root.rebuild()
 
   function setBinds(text) {
@@ -296,15 +319,16 @@ Item {
     var i = root.visibleLayers.indexOf(root.layerIndex)
     root.selection = null
     root.layerIndex = root.visibleLayers[(i + delta + root.visibleLayers.length) % root.visibleLayers.length]
+    root.rebuildList()
   }
 
   function lookup(key, mods) {
     if (!root.ready || !key) return
     var found = Model.locateKey(root.keymap, root.visibleLayers, root.layerIndex, key)
-    var matches = Model.findBinds(root.binds, key, mods)
+    var matches = mods >= 0 ? Model.findBinds(root.binds, key, mods) : []
     if (found && found.layer !== root.layerIndex) root.layerIndex = found.layer
     root.selection = { key: key, mods: mods, positions: found ? found.positions : [], binds: matches, onBoard: !!found }
-    root.scrollToSelection()
+    root.rebuildList()
   }
 
   function scrollToSelection() {
@@ -560,7 +584,7 @@ Item {
                 required property var modelData
                 text: root.keymap.layers[modelData].label.replace(/_/g, " ")
                 active: modelData === root.layerIndex
-                onClicked: { root.selection = null; root.layerIndex = modelData }
+                onClicked: { root.selection = null; root.layerIndex = modelData; root.rebuildList() }
               }
             }
           }
@@ -606,6 +630,11 @@ Item {
             ? Math.min(width / (root.bounds.width + 0.2), (height - legend.height - Style.spacing.huge) / (root.bounds.height + 0.2))
             : 60
 
+          MouseArea {
+            anchors.fill: parent
+            onClicked: { root.clearSelection(); keyCatcher.forceActiveFocus() }
+          }
+
           Item {
             id: keyboard
             width: root.bounds.width * boardArea.unit
@@ -631,6 +660,7 @@ Item {
                 previewMask: root.heldMods && !root.selection ? root.heldMods : -1
                 selected: !!root.selection && root.selection.positions.indexOf(index) >= 0
                 faded: !!root.selection && root.selection.positions.length > 0 && root.selection.positions.indexOf(index) < 0
+                onPicked: { if (modelData.kind === "key") root.lookup(modelData.key, -1) }
                 onHoverChanged: function(inside) {
                   if (inside) root.hoverPosition = index
                   else if (root.hoverPosition === index) root.hoverPosition = -1
@@ -743,7 +773,9 @@ Item {
             anchors { left: parent.left; right: parent.right; top: parent.top; margins: Style.spacing.lg }
             height: detailColumn.implicitHeight + Style.spacing.xxl * 2
             radius: Math.max(root.cornerRadius, Style.space(5))
-            readonly property string tint: root.selection && root.selection.binds.length ? (root.comboColors[root.selection.mods] || String(root.accent)) : String(root.foreground)
+            readonly property string tint: !root.selection ? String(root.foreground)
+              : root.selection.mods < 0 ? String(root.accent)
+              : root.selection.binds.length ? (root.comboColors[root.selection.mods] || String(root.accent)) : String(root.foreground)
             color: Util.alpha(tint, root.selection ? 0.12 : 0.04)
             border.width: 1
             border.color: Util.alpha(tint, root.selection ? 0.5 : 0.1)
@@ -757,9 +789,9 @@ Item {
                 textFormat: Text.PlainText
                 width: parent.width
                 elide: Text.ElideRight
-                text: root.selection ? Model.comboLabel(root.selection.mods, root.selection.key)
+                text: root.selection ? (root.selection.mods >= 0 ? Model.comboLabel(root.selection.mods, root.selection.key) : Model.keyLabel(root.selection.key))
                     : (root.heldMods ? Model.modsLabel(root.heldMods) + " + …" : strings.t("pressAny"))
-                color: root.selection && root.selection.binds.length ? detail.tint : root.foreground
+                color: root.selection && (root.selection.binds.length || root.selection.mods < 0) ? detail.tint : root.foreground
                 opacity: root.selection || root.heldMods ? 1 : 0.55
                 font.family: root.fontFamily
                 font.pixelSize: Style.font.display
@@ -782,7 +814,7 @@ Item {
                 textFormat: Text.PlainText
                 width: parent.width
                 wrapMode: Text.Wrap
-                visible: !!root.selection && root.selection.binds.length === 0
+                visible: !!root.selection && root.selection.mods >= 0 && root.selection.binds.length === 0
                 text: root.selection ? (root.selection.onBoard ? strings.t("free").arg(Model.comboLabel(root.selection.mods, root.selection.key))
                                                                : strings.t("notOnShownLayers").arg(Model.keyLabel(root.selection.key))) : ""
                 color: root.foreground

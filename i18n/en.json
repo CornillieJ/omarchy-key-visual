@@ -23,5 +23,8 @@
   "binds": {
     "one": "%1 bind",
     "other": "%1 binds"
-  }
+  },
+  "allOnKey": "All binds on %1",
+  "noBindsOnKey": "Nothing is bound to %1 yet",
+  "backToLayer": "Tab or click the background for the full list"
 }

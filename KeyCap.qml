@@ -22,6 +22,7 @@ Item {
   property bool hovered: mouse.containsMouse
 
   signal hoverChanged(bool inside)
+  signal picked()
 
   readonly property real gap: Math.max(3, unit * 0.07)
   readonly property var combos: info.combos || []
@@ -162,5 +163,7 @@ Item {
     anchors.fill: parent
     hoverEnabled: true
     onContainsMouseChanged: cap.hoverChanged(containsMouse)
+    cursorShape: cap.isKey ? Qt.PointingHandCursor : Qt.ArrowCursor
+    onClicked: cap.picked()
   }
 }
