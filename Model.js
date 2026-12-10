@@ -469,7 +469,8 @@ function classifyBinding(binding, layers) {
 
 // ------------------------------------------------------------- Hyprland binds
 
-// Hyprland's bind list to [{ key, mods, description, mouse }], global submap only.
+// Hyprland's bind list to [{ key, mods, description, mouse }]: global submap
+// only, without hardware switches and silent watchers.
 function parseHyprBinds(json) {
   var list
   try { list = typeof json === "string" ? JSON.parse(json) : json } catch (e) { return [] }
@@ -477,9 +478,13 @@ function parseHyprBinds(json) {
   var out = []
   list.forEach(function(b) {
     if (!b || (b.submap && b.submap !== "")) return
+    if (String(b.key || "").indexOf("switch:") === 0) return
     var key = canonicalFromHypr(b.key, b.keycode)
     if (!key) return
     var description = b.has_description && b.description ? String(b.description) : ""
+    // A non-consuming bind without a description only watches the key (Blip
+    // tracking text selection, say); the key still does its normal thing.
+    if (b.non_consuming && !description) return
     if (!description) {
       var dispatcher = String(b.dispatcher || "").replace(/^HL\.Dispatcher\((.*)\)$/, "$1")
       description = dispatcher + (b.arg && !/^\d+$/.test(String(b.arg)) ? " " + b.arg : "")

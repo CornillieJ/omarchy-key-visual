@@ -187,3 +187,13 @@ test("Qt keys fold shifted symbols back to their US key", () => {
   assert.equal(M.canonicalFromQt(0x0, 28), "t")
   assert.equal(M.canonicalFromQt(0x0, 0), "")
 })
+
+test("silent watchers and hardware switches are not binds", () => {
+  const raw = [
+    { modmask: 1, key: "Left", keycode: 0, description: "", has_description: false, non_consuming: true, submap: "", dispatcher: "HL.Dispatcher(global)" },
+    { modmask: 0, key: "F9", keycode: 0, description: "Stop dictation", has_description: true, non_consuming: true, submap: "" },
+    { modmask: 0, key: "switch:on:Lid Switch", keycode: 0, description: "", has_description: false, submap: "" }
+  ]
+  assert.deepEqual(M.parseHyprBinds(JSON.stringify(raw)).map((b) => b.description), ["Stop dictation"])
+  assert.ok(!binds.some((b) => b.description === "global"))
+})
