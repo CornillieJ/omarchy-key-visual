@@ -44,22 +44,42 @@ Item {
   property var keys: []
   property var listRows: []
   property var comboColors: ({})
+  property var modColors: ({})
+  property var modHighlight: ({})
+  property var modDownAt: ({})
+  property bool searching: false
+  property string searchText: ""
+  property int listCursor: -1
+  property real lastSlashAt: 0
+  readonly property bool showBothTwins: savedState.twinMode === "both"
   property var allCombos: []
   property int heldMods: 0
   property var selection: null
   property int hoverPosition: -1
   property bool choosingLayout: false
   property int layoutCursor: 0
+  property string chooserStep: "type"
+  property string chooserLayout: ""
+  property var xkbLayouts: []
+  property string xkbFilter: ""
+  property int xkbCursor: 0
+  property var osLayout: ({ layout: "us", variant: "" })
 
   readonly property var boards: {
     var out = []
     var list = settings.boards || []
     for (var i = 0; i < list.length; i++) {
       var b = list[i]
-      if (b && b.name && b.branch) out.push({ id: "board:" + b.name, name: b.name, kind: "git", branch: b.branch, layout: b.layout || "corne-6col", hosts: b.hosts || [] })
+      if (!b || !b.name) continue
+      if (b.xkb !== undefined) out.push({ id: "board:" + b.name, name: b.name, kind: "standard", layout: b.layout || "ansi-full", xkb: b.xkb || root.osLayout.layout, variant: b.variant || "", hosts: b.hosts || [] })
+      else if (b.branch) out.push({ id: "board:" + b.name, name: b.name, kind: "git", branch: b.branch, layout: b.layout || "corne-6col", hosts: b.hosts || [] })
     }
     var custom = savedState.custom
     if (custom && custom.layout) out.push({ id: "custom", name: custom.name || "custom", kind: "file", layout: custom.layout, source: custom.source || "" })
+    var std = savedState.standard
+    if (std && std.layout) out.push({ id: "std", name: std.name || std.xkb, kind: "standard", layout: std.layout, xkb: std.xkb, variant: std.variant || "", description: std.description || "" })
+    // Without any keymap, show this PC's own layout on a plain keyboard.
+    if (!out.length) out.push({ id: "auto", name: root.osLayout.layout + (root.osLayout.variant ? " " + root.osLayout.variant : ""), kind: "standard", layout: "ansi-full", xkb: root.osLayout.layout, variant: root.osLayout.variant })
     return out
   }
   readonly property var board: {
@@ -70,9 +90,9 @@ Item {
   readonly property var bounds: layout ? Model.layoutBounds(layout.keys) : ({ x: 0, y: 0, width: 1, height: 1 })
   readonly property string keyCountError: {
     if (!keymap || !layout) return ""
-    var count = keymap.layers[0].bindings.length
-    if (count === layout.keyCount) return ""
-    return strings.t("keyCountMismatch").arg(count).arg(layout.name).arg(layout.keyCount)
+    var bad = Model.layerCountMismatch(keymap, layout.keyCount)
+    if (!bad) return ""
+    return strings.t("keyCountMismatch").arg(bad.layer).arg(bad.count).arg(layout.name).arg(layout.keyCount)
   }
   readonly property bool ready: !!keymap && !!layout && !keyCountError && !loadError
 
@@ -97,11 +117,15 @@ Item {
     root.selection = null
     root.hoverPosition = -1
     root.choosingLayout = false
+    root.searching = false
+    root.modDownAt = ({})
+    root.modHighlight = ({})
     Quickshell.execDetached([root.helper, "enter"])
     settingsFile.reload()
     stateFile.reload()
     themeFile.reload()
     bindsProc.running = true
+    osLayoutProc.running = true
     if (!root.layoutIds.length) layoutsProc.running = true
     root.pickBoard()
     Qt.callLater(function() { keyCatcher.forceActiveFocus() })
@@ -131,8 +155,7 @@ Item {
     var host = root.hostname
     for (var i = 0; i < boards.length; i++) if (boards[i].hosts && boards[i].hosts.indexOf(host) >= 0) return boards[i].id
     var last = savedState.board
-    if (last === "custom") return "custom"
-    for (var j = 0; j < boards.length; j++) if (boards[j].id === "board:" + last) return boards[j].id
+    for (var j = 0; j < boards.length; j++) if (boards[j].id === last || boards[j].id === "board:" + last) return boards[j].id
     return boards.length ? boards[0].id : ""
   }
 
@@ -167,7 +190,7 @@ Item {
     var next = boards[(i + delta + boards.length) % boards.length].id
     root.manualBoardId = next
     root.selectBoard(next)
-    root.saveState({ board: next === "custom" ? "custom" : next.replace(/^board:/, "") })
+    root.saveState({ board: next })
   }
 
   function saveState(patch) {
@@ -191,7 +214,9 @@ Item {
     else { root.keymap = null; root.loading = true }
 
     keymapProc.boardId = b.id
-    if (b.kind === "git") {
+    if (b.kind === "standard") {
+      keymapProc.command = ["xkbcli", "compile-keymap", "--layout", b.xkb || "us"].concat(b.variant ? ["--variant", b.variant] : [])
+    } else if (b.kind === "git") {
       keymapProc.command = [root.helper, "keymap", root.expandHome(settings.repo), (settings.remote || "origin") + "/" + b.branch, settings.keymapPath || "config/corne.keymap"]
     } else {
       keymapProc.command = ["cat", root.stateDir + "/custom.keymap"]
@@ -222,7 +247,14 @@ Item {
   }
 
   function applyKeymapText(text) {
-    var parsed = Model.parseKeymap(text)
+    var b = root.board
+    var parsed
+    if (b && b.kind === "standard") {
+      if (!root.layout) { root.keymap = null; return }
+      parsed = Model.buildStandardKeymap(root.layout, Model.parseXkbKeymap(text), b.description || b.name)
+    } else {
+      parsed = Model.parseKeymap(text)
+    }
     if (parsed.error) { root.keymap = null; root.loadError = parsed.error; root.rebuild(); return }
     root.loadError = ""
     root.keymap = parsed
@@ -243,14 +275,27 @@ Item {
     for (var k in root.themeColors) theme[k] = root.themeColors[k]
     if (!theme.accent) theme.accent = String(root.accent)
     if (!theme.background) theme.background = String(Color.background)
-    root.comboColors = Model.assignComboColors(combos, theme)
+    var colors = Model.assignColors(combos, theme)
+    root.comboColors = colors.combos
+    root.modColors = colors.mods
 
-    if (!root.ready) { root.keys = []; root.listRows = []; return }
+    if (!root.ready) { root.keys = []; root.listRows = []; root.modHighlight = ({}); return }
     root.keys = Model.buildLayer(root.keymap, root.layerIndex, root.baseLayer, root.bindIndex)
     root.rebuildList()
+    root.updateModHighlight()
+  }
+
+  // Modifier keys of the shown combo light up in their own colour. A key
+  // like "(" brings its own SHIFT, so SHIFT keys stay dark for it.
+  function updateModHighlight() {
+    var sel = root.selection
+    var mask = sel ? Math.max(0, sel.mods) : root.heldMods
+    if (sel && sel.target && sel.target.mods) mask &= ~sel.target.mods
+    root.modHighlight = Model.modifierHighlights(root.keys, mask, root.modColors)
   }
 
   function rebuildList() {
+    if (root.searching) return
     if (root.selection) { root.rebuildKeyList(); return }
     var rows = []
     var filter = root.heldMods
@@ -260,7 +305,8 @@ Item {
       var sorted = k.binds.slice().sort(function(a, b) { return Model.comboRank(a.mods) - Model.comboRank(b.mods) })
       sorted.forEach(function(b) {
         if (filter && b.mods !== filter) return
-        rows.push({ type: "bind", key: b.key, mods: b.mods, position: k.position, combo: Model.comboLabel(b.mods, b.key), description: b.description })
+        var parts = root.comboParts(b, k)
+        rows.push({ type: "bind", bind: b, key: k.key, code: k.code, mods: b.mods, position: k.position, combo: parts.combo, alias: parts.alias, description: b.description })
         shown++
       })
     })
@@ -272,23 +318,35 @@ Item {
     if (unreachable.length) {
       rows.push({ type: "header", text: strings.t("notOnKeyboard") + "  ·  " + unreachable.length })
       unreachable.forEach(function(b) {
-        rows.push({ type: "bind", key: b.key, mods: b.mods, position: -1, combo: Model.comboLabel(b.mods, b.key), description: b.description })
+        rows.push({ type: "bind", bind: b, key: b.key, code: b.code, mods: b.mods, position: -1, combo: Model.comboLabel(b.mods, b.key), description: b.description })
       })
     }
     root.listRows = rows
     root.scrollToSelection()
   }
 
+  // Names a combo by the key that sends it: "SUPER + (" on the "(" key, with
+  // "SUPER + SHIFT + 9" as the alias, since both are one keystroke.
+  // Standard keyboards use the label printed for the OS layout.
+  function comboParts(bind, key) {
+    var implied = key && key.mods ? key.mods : 0
+    var standard = !!(root.keymap && root.keymap.standard)
+    if (key && (standard || implied) && (bind.mods & implied) === implied)
+      return { combo: Model.comboLabel(bind.mods & ~implied, bind.key, key.label), alias: implied ? Model.comboLabel(bind.mods, bind.key) : "" }
+    return { combo: Model.comboLabel(bind.mods, bind.key), alias: "" }
+  }
+
   // A looked-up key: every combo on that key, the pressed one highlighted.
   function rebuildKeyList() {
     var sel = root.selection
     var position = sel.positions.length ? sel.positions[0] : -1
-    var list = (root.bindIndex[sel.key] || []).slice().sort(function(a, b) { return Model.comboRank(a.mods) - Model.comboRank(b.mods) })
-    var rows = [{ type: "header", text: strings.t("allOnKey").arg(Model.keyLabel(sel.key)) + "  ·  " + list.length }]
+    var list = Model.bindsForKey(root.bindIndex, sel.target, sel.target.mods || 0).slice().sort(function(a, b) { return Model.comboRank(a.mods) - Model.comboRank(b.mods) })
+    var rows = [{ type: "header", text: strings.t("allOnKey").arg(sel.label) + "  ·  " + list.length }]
     list.forEach(function(b) {
-      rows.push({ type: "bind", key: b.key, mods: b.mods, position: position, combo: Model.comboLabel(b.mods, b.key), description: b.description })
+      var parts = root.comboParts(b, sel.target)
+      rows.push({ type: "bind", bind: b, key: sel.target.key, code: sel.target.code, mods: b.mods, position: position, combo: parts.combo, alias: parts.alias, description: b.description })
     })
-    if (!list.length) rows.push({ type: "empty", text: strings.t("noBindsOnKey").arg(Model.keyLabel(sel.key)) })
+    if (!list.length) rows.push({ type: "empty", text: strings.t("noBindsOnKey").arg(sel.label) })
     rows.push({ type: "empty", text: strings.t("backToLayer") })
     root.listRows = rows
     Qt.callLater(function() { bindList.positionViewAtBeginning() })
@@ -296,12 +354,18 @@ Item {
   }
 
   function clearSelection() {
+    if (root.searching) { root.stopSearch(false); return }
     if (!root.selection) return
     root.selection = null
     root.rebuildList()
+    root.updateModHighlight()
   }
 
-  onHeldModsChanged: if (root.ready && !root.selection) root.rebuildList()
+  onHeldModsChanged: {
+    if (!root.ready || root.selection) return
+    root.rebuildList()
+    root.updateModHighlight()
+  }
   onLayerIndexChanged: if (root.ready) root.rebuild()
 
   function setBinds(text) {
@@ -322,20 +386,144 @@ Item {
     root.rebuildList()
   }
 
-  function lookup(key, mods) {
-    if (!root.ready || !key) return
-    var found = Model.locateKey(root.keymap, root.visibleLayers, root.layerIndex, key)
-    var matches = mods >= 0 ? Model.findBinds(root.binds, key, mods) : []
+  // Modifiers that went down within this many ms of the key came in the
+  // same USB report, so the key itself sends them (ZMK's "(" is SHIFT+9).
+  readonly property int implicitWindowMs: 15
+
+  // A key press: which physical key sent it is a guess when a modifier may
+  // be built into a key. See Model.resolvePress.
+  function lookupPress(key, mods, code) {
+    if (!root.ready || (!key && !code)) return
+    var now = Date.now()
+    var implicit = 0, unknown = 0
+    ;[Model.MOD_SHIFT, Model.MOD_CTRL, Model.MOD_ALT, Model.MOD_SUPER].forEach(function(bit) {
+      if (!(mods & bit)) return
+      var at = root.modDownAt[bit]
+      if (at === undefined) unknown |= bit
+      else if (now - at < root.implicitWindowMs) implicit |= bit
+      if (at !== undefined) console.debug("key-visual: modifier", bit, "went down", now - at, "ms before", key)
+    })
+    var res = Model.resolvePress(root.keymap, root.visibleLayers, root.layerIndex, key, code, mods, implicit | unknown, unknown !== 0, root.showBothTwins)
+    root.show(key, mods, code, res ? res.found : null, res ? res.twin : null)
+  }
+
+  // A click on a key or a list row: the exact key is known.
+  function lookup(key, mods, code, position) {
+    if (!root.ready || (!key && !code)) return
+    var found = position !== undefined && position >= 0 && root.keys[position]
+      ? { layer: root.layerIndex, positions: [position], info: root.keys[position] }
+      : Model.locateKey(root.keymap, root.visibleLayers, root.layerIndex, key, code, mods)
+    root.show(key, mods, code, found, null)
+  }
+
+  function show(key, mods, code, found, twin) {
+    var target = found ? found.info : { key: key, code: code || Model.usKeycode(key), mods: 0, label: Model.keyLabel(key) }
+    var label = found && (root.keymap.standard || found.info.mods) ? found.info.label : Model.keyLabel(target.key)
+    var matches = mods >= 0 ? Model.findBinds(root.binds, target, mods) : []
     if (found && found.layer !== root.layerIndex) root.layerIndex = found.layer
-    root.selection = { key: key, mods: mods, positions: found ? found.positions : [], binds: matches, onBoard: !!found }
+    var positions = found ? found.positions.slice() : []
+    var twinInfo = null
+    if (twin) {
+      if (twin.layer === root.layerIndex) positions = positions.concat(twin.positions)
+      twinInfo = { layer: twin.layer, label: twin.info.label, sameLayer: twin.layer === root.layerIndex,
+                   combo: Model.comboLabel(mods & ~(twin.info.mods || 0), twin.info.key, twin.info.mods ? twin.info.label : "") }
+    }
+    var parts = mods >= 0 ? root.comboParts({ mods: mods, key: target.key }, target) : { combo: label, alias: "" }
+    root.selection = { key: target.key, target: target, label: label, mods: mods, positions: positions, binds: matches, onBoard: !!found,
+                       combo: parts.combo, alias: parts.alias, twin: twinInfo }
     root.rebuildList()
+    root.updateModHighlight()
+  }
+
+  function isPicked(bind) {
+    var sel = root.selection
+    if (!sel || !bind) return false
+    for (var i = 0; i < sel.binds.length; i++) if (sel.binds[i].id === bind.id) return true
+    return false
+  }
+
+  function setTwinMode(mode) {
+    root.saveState({ twinMode: mode })
+  }
+
+  // ---------------------------------------------------------------- search
+
+  function startSearch() {
+    root.searching = true
+    root.searchText = ""
+    root.selection = null
+    root.refreshSearch()
+  }
+
+  function stopSearch(keepSelection) {
+    root.searching = false
+    if (!keepSelection) root.selection = null
+    root.rebuildList()
+    root.updateModHighlight()
+  }
+
+  onSearchTextChanged: if (root.searching) root.refreshSearch()
+
+  function refreshSearch() {
+    var hits = Model.searchBinds(root.binds, root.searchText)
+    var rows = [{ type: "header", text: strings.t("searchHeader").arg(hits.length) }]
+    hits.forEach(function(b) {
+      var found = root.keymap ? Model.locateKey(root.keymap, root.visibleLayers, root.layerIndex, b.key, b.code, b.mods) : null
+      var parts = root.comboParts(b, found ? found.info : null)
+      rows.push({ type: "bind", bind: b, key: b.key, code: b.code, mods: b.mods, position: found ? found.positions[0] : -1,
+                  layer: found ? found.layer : -1, combo: parts.combo, alias: parts.alias, description: b.description })
+    })
+    if (!hits.length) rows.push({ type: "empty", text: strings.t("noMatches") })
+    root.listRows = rows
+    root.listCursor = hits.length ? 1 : -1
+    root.showCursor()
+  }
+
+  function showCursor() {
+    var row = root.listRows[root.listCursor]
+    if (!row || row.type !== "bind") { root.selection = null; root.updateModHighlight(); return }
+    if (row.layer >= 0 && row.layer !== root.layerIndex) root.layerIndex = row.layer
+    var info = row.position >= 0 ? root.keys[row.position] : null
+    var target = info || { key: row.key, code: row.code, mods: 0, label: Model.keyLabel(row.key) }
+    root.selection = { key: row.key, target: target, label: info && (root.keymap.standard || info.mods) ? info.label : Model.keyLabel(row.key),
+                       mods: row.mods, positions: row.position >= 0 ? [row.position] : [], binds: [row.bind], onBoard: row.position >= 0,
+                       combo: row.combo, alias: row.alias, twin: null }
+    root.updateModHighlight()
+    var index = root.listCursor
+    Qt.callLater(function() { bindList.positionViewAtIndex(index, ListView.Contain) })
+  }
+
+  function moveCursor(delta) {
+    var binds = []
+    root.listRows.forEach(function(r, i) { if (r.type === "bind") binds.push(i) })
+    if (!binds.length) return
+    var at = binds.indexOf(root.listCursor)
+    var next = at < 0 ? 0 : Math.max(0, Math.min(binds.length - 1, at + delta))
+    root.listCursor = binds[next]
+    root.showCursor()
+  }
+
+  function searchKey(event, mods) {
+    var k = event.key
+    if (k === Qt.Key_Escape) root.stopSearch(false)
+    else if (k === Qt.Key_Down || (k === Qt.Key_Tab && !mods)) root.moveCursor(1)
+    else if (k === Qt.Key_Up || k === Qt.Key_Backtab) root.moveCursor(-1)
+    else if (k === Qt.Key_PageDown) root.moveCursor(10)
+    else if (k === Qt.Key_PageUp) root.moveCursor(-10)
+    else if (k === Qt.Key_Return || k === Qt.Key_Enter) { if (root.selection) root.stopSearch(true) }
+    else if (k === Qt.Key_Backspace) {
+      if (root.searchText) root.searchText = root.searchText.slice(0, -1)
+      else root.stopSearch(false)
+    }
+    else if (!(mods & (Model.MOD_CTRL | Model.MOD_ALT | Model.MOD_SUPER)) && event.text && event.text.length === 1 && event.text.charCodeAt(0) >= 32)
+      root.searchText += event.text
   }
 
   function scrollToSelection() {
-    if (!root.selection) return
+    if (!root.selection || root.searching) return
     for (var i = 0; i < root.listRows.length; i++) {
       var r = root.listRows[i]
-      if (r.type === "bind" && r.key === root.selection.key && r.mods === root.selection.mods) {
+      if (r.type === "bind" && root.isPicked(r.bind)) {
         var index = i
         Qt.callLater(function() { bindList.positionViewAtIndex(index, ListView.Center) })
         return
@@ -349,6 +537,16 @@ Item {
         || event.key === Qt.Key_AltGr || event.key === Qt.Key_Hyper_L || event.key === Qt.Key_Hyper_R
   }
 
+  function noteModifier(event, pressed) {
+    var bit = Model.maskFromModifierKey(Model.canonicalFromKeycode(event.nativeScanCode))
+    if (!bit) return
+    var next = {}
+    for (var k in root.modDownAt) next[k] = root.modDownAt[k]
+    if (pressed) next[bit] = Date.now()
+    else delete next[bit]
+    root.modDownAt = next
+  }
+
   function heldFrom(event, pressed) {
     var mask = Model.maskFromQt(event.modifiers)
     var own = Model.maskFromModifierKey(Model.canonicalFromKeycode(event.nativeScanCode))
@@ -357,15 +555,20 @@ Item {
 
   function handleKey(event) {
     var mods = Model.maskFromQt(event.modifiers)
-    if (root.choosingLayout) {
-      if (event.key === Qt.Key_Down || event.key === Qt.Key_Tab) root.layoutCursor = (root.layoutCursor + 1) % root.layoutIds.length
-      else if (event.key === Qt.Key_Up || event.key === Qt.Key_Backtab) root.layoutCursor = (root.layoutCursor - 1 + root.layoutIds.length) % root.layoutIds.length
-      else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) root.pickFile(root.layoutIds[root.layoutCursor])
-      else if (event.key === Qt.Key_Escape) root.choosingLayout = false
+    if (root.choosingLayout) { root.chooserKey(event); return }
+    if (event.key === Qt.Key_Q && mods === Model.MOD_SUPER) { root.dismiss(); return }
+    if (root.isModifierKey(event)) {
+      if (!event.isAutoRepeat) root.noteModifier(event, true)
+      root.heldMods = root.heldFrom(event, true)
       return
     }
+    if (root.searching) { root.searchKey(event, mods); return }
     if (event.key === Qt.Key_Escape && !mods) { root.dismiss(); return }
-    if (event.key === Qt.Key_Q && mods === Model.MOD_SUPER) { root.dismiss(); return }
+    if (event.text === "/" && !event.isAutoRepeat && !(mods & (Model.MOD_CTRL | Model.MOD_ALT | Model.MOD_SUPER))) {
+      var now = Date.now()
+      if (now - root.lastSlashAt < 450) { root.lastSlashAt = 0; root.startSearch(); return }
+      root.lastSlashAt = now
+    }
     if ((event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) && (mods & Model.MOD_CTRL)) {
       root.cycleBoard(event.key === Qt.Key_Backtab || (mods & Model.MOD_SHIFT) ? -1 : 1)
       return
@@ -373,18 +576,93 @@ Item {
     if (event.key === Qt.Key_Backtab) { root.stepLayer(-1); return }
     if (event.key === Qt.Key_Tab && !mods) { root.stepLayer(1); return }
     if (event.key === Qt.Key_Tab && mods === Model.MOD_SHIFT) { root.stepLayer(-1); return }
-    if (root.isModifierKey(event)) { root.heldMods = root.heldFrom(event, true); return }
     if (event.isAutoRepeat) return
     root.heldMods = mods
-    root.lookup(Model.canonicalFromQt(event.key, event.nativeScanCode), mods)
+    root.lookupPress(Model.canonicalFromQt(event.key, event.nativeScanCode), mods, event.nativeScanCode)
   }
 
   // ---------------------------------------------------------- custom file
 
+  // Standard keyboards first: most people don't have a custom one.
+  readonly property var chooserTypes: {
+    var standard = [], zmk = []
+    root.layoutIds.forEach(function(id) {
+      var l = root.layouts[id]
+      if (l) (l.kind === "standard" ? standard : zmk).push(id)
+    })
+    function byName(a, b) { return root.layouts[a].name.localeCompare(root.layouts[b].name) }
+    return standard.sort(byName).concat(zmk.sort(byName))
+  }
+  readonly property var xkbMatches: {
+    var f = root.xkbFilter.toLowerCase()
+    if (!f) return root.xkbLayouts
+    return root.xkbLayouts.filter(function(l) {
+      return l.description.toLowerCase().indexOf(f) >= 0 || l.layout === f || (l.layout + " " + l.variant).indexOf(f) === 0
+    })
+  }
+
   function startFilePick() {
     if (!root.layoutIds.length) return
-    root.layoutCursor = Math.max(0, root.layoutIds.indexOf(root.board ? root.board.layout : "corne-6col"))
+    root.chooserStep = "type"
+    root.layoutCursor = Math.max(0, root.chooserTypes.indexOf(root.board ? root.board.layout : "ansi-full"))
     root.choosingLayout = true
+    if (!root.xkbLayouts.length) xkbListProc.running = true
+  }
+
+  function chooseType(layoutId) {
+    var l = root.layouts[layoutId]
+    if (!l) return
+    if (l.kind !== "standard") { root.pickFile(layoutId); return }
+    root.chooserLayout = layoutId
+    root.chooserStep = "xkb"
+    root.xkbFilter = ""
+    root.xkbCursor = root.xkbIndexOf(root.board && root.board.kind === "standard" ? root.board.xkb : root.osLayout.layout,
+                                     root.board && root.board.kind === "standard" ? root.board.variant : root.osLayout.variant)
+    Qt.callLater(function() { xkbList.positionViewAtIndex(root.xkbCursor, ListView.Center) })
+  }
+
+  function xkbIndexOf(layout, variant) {
+    var list = root.xkbMatches
+    for (var i = 0; i < list.length; i++) if (list[i].layout === layout && list[i].variant === (variant || "")) return i
+    return 0
+  }
+
+  function chooseXkb(entry) {
+    if (!entry) return
+    root.choosingLayout = false
+    root.saveState({ standard: { layout: root.chooserLayout, xkb: entry.layout, variant: entry.variant, name: entry.layout + (entry.variant ? " " + entry.variant : ""), description: entry.description }, board: "std" })
+    var cache = {}
+    for (var k in root.keymapCache) if (k !== "std") cache[k] = root.keymapCache[k]
+    root.keymapCache = cache
+    root.manualBoardId = "std"
+    root.layerIndex = -1
+    root.boardId = ""
+    root.selectBoard("std")
+  }
+
+  function chooserKey(event) {
+    var types = root.chooserTypes
+    if (event.key === Qt.Key_Escape) { root.choosingLayout = false; return }
+    if (root.chooserStep === "type") {
+      if (event.key === Qt.Key_Down || event.key === Qt.Key_Tab) root.layoutCursor = (root.layoutCursor + 1) % types.length
+      else if (event.key === Qt.Key_Up || event.key === Qt.Key_Backtab) root.layoutCursor = (root.layoutCursor - 1 + types.length) % types.length
+      else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) root.chooseType(types[root.layoutCursor])
+      return
+    }
+    var list = root.xkbMatches
+    if (event.key === Qt.Key_Down || event.key === Qt.Key_Tab) root.xkbCursor = Math.min(list.length - 1, root.xkbCursor + 1)
+    else if (event.key === Qt.Key_Up || event.key === Qt.Key_Backtab) root.xkbCursor = Math.max(0, root.xkbCursor - 1)
+    else if (event.key === Qt.Key_PageDown) root.xkbCursor = Math.min(list.length - 1, root.xkbCursor + 10)
+    else if (event.key === Qt.Key_PageUp) root.xkbCursor = Math.max(0, root.xkbCursor - 10)
+    else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) { root.chooseXkb(list[root.xkbCursor]); return }
+    else if (event.key === Qt.Key_Backspace) {
+      if (root.xkbFilter) { root.xkbFilter = root.xkbFilter.slice(0, -1); root.xkbCursor = 0 }
+      else root.chooserStep = "type"
+    } else if (event.text && event.text.length === 1 && event.text.charCodeAt(0) >= 32) {
+      root.xkbFilter += event.text
+      root.xkbCursor = 0
+    }
+    xkbList.positionViewAtIndex(root.xkbCursor, ListView.Contain)
   }
 
   function pickFile(layoutId) {
@@ -440,6 +718,29 @@ Item {
   }
 
   Process {
+    id: osLayoutProc
+    command: ["hyprctl", "devices", "-j"]
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: {
+        try {
+          var kb = (JSON.parse(text).keyboards || []).filter(function(k) { return k.main })[0]
+          if (!kb) return
+          var layout = String(kb.layout || "us").split(",")[0]
+          var variant = String(kb.variant || "").split(",")[0]
+          if (layout !== root.osLayout.layout || variant !== root.osLayout.variant) root.osLayout = { layout: layout, variant: variant }
+        } catch (e) {}
+      }
+    }
+  }
+
+  Process {
+    id: xkbListProc
+    command: ["xkbcli", "list"]
+    stdout: StdioCollector { waitForEnd: true; onStreamFinished: root.xkbLayouts = Model.parseXkbList(text) }
+  }
+
+  Process {
     id: bindsProc
     command: ["hyprctl", "binds", "-j"]
     stdout: StdioCollector { waitForEnd: true; onStreamFinished: root.setBinds(text) }
@@ -462,7 +763,9 @@ Item {
         })
         root.layouts = found
         root.layoutIds = ids
-        root.rebuild()
+        var cached = root.board ? root.keymapCache[root.board.id] : ""
+        if (cached) root.applyKeymapText(cached)
+        else root.rebuild()
       }
     }
   }
@@ -530,7 +833,10 @@ Item {
         Keys.priority: Keys.BeforeItem
         Keys.onPressed: function(event) { root.handleKey(event); event.accepted = true }
         Keys.onReleased: function(event) {
-          if (root.isModifierKey(event)) root.heldMods = root.heldFrom(event, false)
+          if (root.isModifierKey(event) && !event.isAutoRepeat) {
+            root.noteModifier(event, false)
+            root.heldMods = root.heldFrom(event, false)
+          }
           event.accepted = true
         }
       }
@@ -598,9 +904,9 @@ Item {
               Pill {
                 required property var modelData
                 text: modelData.name
-                icon: modelData.kind === "file" ? "󰈔" : "󰌌"
+                icon: modelData.kind === "file" ? "󰈔" : (modelData.kind === "standard" ? "󰌓" : "󰌌")
                 active: modelData.id === root.boardId
-                onClicked: { root.manualBoardId = modelData.id; root.selectBoard(modelData.id); root.saveState({ board: modelData.id === "custom" ? "custom" : modelData.name }) }
+                onClicked: { root.manualBoardId = modelData.id; root.selectBoard(modelData.id); root.saveState({ board: modelData.id }) }
               }
             }
             Pill {
@@ -611,8 +917,16 @@ Item {
               onClicked: root.reloadCustom()
             }
             Pill {
-              text: strings.t("file")
-              icon: "󰈢"
+              visible: !!root.keymap && !root.keymap.standard
+              icon: root.showBothTwins ? "󰘽" : "󰥔"
+              text: root.showBothTwins ? strings.t("twinBoth") : strings.t("twinGuess")
+              subtle: true
+              tooltip: strings.t("twinTooltip")
+              onClicked: root.setTwinMode(root.showBothTwins ? "guess" : "both")
+            }
+            Pill {
+              text: strings.t("otherKeyboard")
+              icon: "󰌓"
               subtle: true
               active: root.choosingLayout
               onClicked: root.startFilePick()
@@ -658,9 +972,10 @@ Item {
                 background: root.background
                 fontFamily: root.fontFamily
                 previewMask: root.heldMods && !root.selection ? root.heldMods : -1
+                modTint: root.modHighlight[index] || ""
                 selected: !!root.selection && root.selection.positions.indexOf(index) >= 0
-                faded: !!root.selection && root.selection.positions.length > 0 && root.selection.positions.indexOf(index) < 0
-                onPicked: { if (modelData.kind === "key") root.lookup(modelData.key, -1) }
+                faded: !!root.selection && root.selection.positions.length > 0 && root.selection.positions.indexOf(index) < 0 && !root.modHighlight[index]
+                onPicked: { if (modelData.kind === "key") { if (root.searching) root.stopSearch(false); root.lookup(modelData.key, -1, modelData.code, index) } }
                 onHoverChanged: function(inside) {
                   if (inside) root.hoverPosition = index
                   else if (root.hoverPosition === index) root.hoverPosition = -1
@@ -789,13 +1104,43 @@ Item {
                 textFormat: Text.PlainText
                 width: parent.width
                 elide: Text.ElideRight
-                text: root.selection ? (root.selection.mods >= 0 ? Model.comboLabel(root.selection.mods, root.selection.key) : Model.keyLabel(root.selection.key))
+                text: root.selection ? root.selection.combo
                     : (root.heldMods ? Model.modsLabel(root.heldMods) + " + …" : strings.t("pressAny"))
                 color: root.selection && (root.selection.binds.length || root.selection.mods < 0) ? detail.tint : root.foreground
                 opacity: root.selection || root.heldMods ? 1 : 0.55
                 font.family: root.fontFamily
                 font.pixelSize: Style.font.display
                 font.bold: !!root.selection
+              }
+              Text {
+                textFormat: Text.PlainText
+                width: parent.width
+                elide: Text.ElideRight
+                visible: text.length > 0
+                text: root.selection && root.selection.alias ? strings.t("sameAs").arg(root.selection.alias) : ""
+                color: root.foreground
+                opacity: 0.5
+                font.family: root.fontFamily
+                font.pixelSize: Style.font.body
+              }
+              Text {
+                textFormat: Text.PlainText
+                width: parent.width
+                wrapMode: Text.Wrap
+                visible: text.length > 0
+                readonly property var twin: root.selection ? root.selection.twin : null
+                text: !twin ? "" : (twin.sameLayer ? strings.t("twinHere").arg(twin.combo)
+                                                   : strings.t("twinOther").arg(twin.combo).arg(root.keymap.layers[twin.layer].label.replace(/_/g, " ")))
+                color: root.accent
+                opacity: 0.85
+                font.family: root.fontFamily
+                font.pixelSize: Style.font.body
+                MouseArea {
+                  anchors.fill: parent
+                  enabled: !!parent.twin && !parent.twin.sameLayer
+                  cursorShape: Qt.PointingHandCursor
+                  onClicked: { var t = parent.twin; root.layerIndex = t.layer; root.selection = null; root.rebuildList(); root.updateModHighlight() }
+                }
               }
               Repeater {
                 model: root.selection ? root.selection.binds : []
@@ -815,8 +1160,8 @@ Item {
                 width: parent.width
                 wrapMode: Text.Wrap
                 visible: !!root.selection && root.selection.mods >= 0 && root.selection.binds.length === 0
-                text: root.selection ? (root.selection.onBoard ? strings.t("free").arg(Model.comboLabel(root.selection.mods, root.selection.key))
-                                                               : strings.t("notOnShownLayers").arg(Model.keyLabel(root.selection.key))) : ""
+                text: root.selection ? (root.selection.onBoard ? strings.t("free").arg(root.selection.combo)
+                                                               : strings.t("notOnShownLayers").arg(root.selection.label)) : ""
                 color: root.foreground
                 opacity: 0.75
                 font.family: root.fontFamily
@@ -835,9 +1180,54 @@ Item {
             }
           }
 
+          Rectangle {
+            id: searchBar
+            visible: root.searching
+            anchors { left: parent.left; right: parent.right; top: detail.bottom; margins: Style.spacing.lg; topMargin: Style.spacing.md }
+            height: Style.spacing.controlHeight + Style.space(6)
+            radius: height / 2
+            color: Util.alpha(root.accent, 0.08)
+            border.width: 1
+            border.color: Util.alpha(root.accent, 0.6)
+            Row {
+              anchors { left: parent.left; verticalCenter: parent.verticalCenter; leftMargin: Style.spacing.xxl }
+              spacing: Style.spacing.md
+              Text {
+                textFormat: Text.PlainText
+                anchors.verticalCenter: parent.verticalCenter
+                text: ""
+                color: root.accent
+                font.family: root.fontFamily
+                font.pixelSize: Style.font.subtitle
+              }
+              Text {
+                id: searchShown
+                textFormat: Text.PlainText
+                anchors.verticalCenter: parent.verticalCenter
+                text: root.searchText || strings.t("searchPlaceholder")
+                color: root.foreground
+                opacity: root.searchText ? 1 : 0.45
+                font.family: root.fontFamily
+                font.pixelSize: Style.font.body
+              }
+              Rectangle {
+                anchors.verticalCenter: parent.verticalCenter
+                width: Math.max(1, Style.space(2)); height: Style.font.body * 1.2
+                color: root.accent
+                SequentialAnimation on opacity {
+                  running: root.searching
+                  loops: Animation.Infinite
+                  NumberAnimation { from: 1; to: 0; duration: 530; easing.type: Easing.InOutQuad }
+                  NumberAnimation { from: 0; to: 1; duration: 530; easing.type: Easing.InOutQuad }
+                }
+              }
+            }
+          }
+
           ListView {
             id: bindList
-            anchors { left: parent.left; right: parent.right; top: detail.bottom; bottom: parent.bottom; margins: Style.spacing.lg; topMargin: Style.spacing.md }
+            anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: Style.spacing.lg; topMargin: Style.spacing.md }
+            anchors.top: root.searching ? searchBar.bottom : detail.bottom
             clip: true
             model: root.listRows
             boundsBehavior: Flickable.StopAtBounds
@@ -851,17 +1241,20 @@ Item {
               required property int index
               width: bindList.width
               height: modelData.type === "header" ? Style.font.title + Style.spacing.huge * 1.6
-                    : Math.max(Style.spacing.popupRowHeight, rowText.implicitHeight + Style.spacing.md * 2)
+                    : Math.max(Style.spacing.popupRowHeight, rowText.implicitHeight + Style.spacing.md * 2, comboCol.implicitHeight + Style.spacing.md * 2)
               readonly property bool isBind: modelData.type === "bind"
               readonly property string tint: isBind ? (root.comboColors[modelData.mods] || String(root.foreground)) : String(root.foreground)
-              readonly property bool picked: isBind && !!root.selection && root.selection.key === modelData.key && root.selection.mods === modelData.mods
+              readonly property bool picked: isBind && root.isPicked(modelData.bind)
+              readonly property bool cursor: root.searching && index === root.listCursor
               readonly property bool hoveredKey: isBind && modelData.position >= 0 && modelData.position === root.hoverPosition
 
               Rectangle {
                 anchors.fill: parent
                 radius: Math.max(root.cornerRadius, Style.space(4))
                 visible: row.isBind
-                color: row.picked ? Util.alpha(row.tint, 0.2) : (row.hoveredKey || rowMouse.containsMouse ? Util.alpha(row.tint, 0.09) : "transparent")
+                color: row.picked || row.cursor ? Util.alpha(row.tint, 0.24) : (row.hoveredKey || rowMouse.containsMouse ? Util.alpha(row.tint, 0.09) : "transparent")
+                border.width: row.picked || row.cursor ? 1 : 0
+                border.color: Util.alpha(row.tint, 0.85)
               }
 
               Text {
@@ -887,23 +1280,39 @@ Item {
                   width: Style.space(4); height: Style.font.title; radius: width / 2
                   color: row.tint
                 }
-                Text {
-                  id: comboText
-                  textFormat: Text.PlainText
+                Column {
+                  id: comboCol
                   anchors.verticalCenter: parent.verticalCenter
-                  width: Math.min(implicitWidth, bindList.width * 0.46)
-                  elide: Text.ElideRight
-                  text: row.modelData.combo || ""
-                  color: row.tint
-                  font.family: root.fontFamily
-                  font.pixelSize: Style.font.body
-                  font.bold: true
+                  width: Math.min(Math.max(comboText.implicitWidth, aliasText.visible ? aliasText.implicitWidth : 0), bindList.width * 0.46)
+                  Text {
+                    id: comboText
+                    textFormat: Text.PlainText
+                    width: parent.width
+                    elide: Text.ElideRight
+                    text: row.modelData.combo || ""
+                    color: row.tint
+                    font.family: root.fontFamily
+                    font.pixelSize: Style.font.body
+                    font.bold: true
+                  }
+                  Text {
+                    id: aliasText
+                    textFormat: Text.PlainText
+                    width: parent.width
+                    elide: Text.ElideRight
+                    visible: !!row.modelData.alias
+                    text: row.modelData.alias ? "= " + row.modelData.alias : ""
+                    color: root.foreground
+                    opacity: 0.45
+                    font.family: root.fontFamily
+                    font.pixelSize: Style.font.caption
+                  }
                 }
                 Text {
                   id: rowText
                   textFormat: Text.PlainText
                   anchors.verticalCenter: parent.verticalCenter
-                  width: parent.width - comboText.width - Style.space(4) - Style.spacing.lg * 2
+                  width: parent.width - comboCol.width - Style.space(4) - Style.spacing.lg * 2
                   wrapMode: Text.Wrap
                   maximumLineCount: 2
                   elide: Text.ElideRight
@@ -921,7 +1330,10 @@ Item {
                 enabled: row.isBind
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onClicked: root.lookup(row.modelData.key, row.modelData.mods)
+                onClicked: {
+                  if (root.searching) { root.listCursor = row.index; root.showCursor() }
+                  else root.lookup(row.modelData.key, row.modelData.mods, row.modelData.code, row.modelData.position)
+                }
               }
             }
           }
@@ -934,9 +1346,14 @@ Item {
           height: Style.font.body + Style.spacing.md * 2
           spacing: Style.spacing.huge * 1.5
           Repeater {
-            model: [
+            model: root.searching ? [
+              { k: "↑ ↓", t: strings.t("hintMove") },
+              { k: "Enter", t: strings.t("hintKeep") },
+              { k: "Esc", t: strings.t("hintEndSearch") }
+            ] : [
               { k: "Tab", t: strings.t("hintLayers") },
               { k: "Ctrl+Tab", t: strings.t("hintBoards") },
+              { k: "/ /", t: strings.t("hintSearch") },
               { k: "⌨", t: strings.t("hintPress") },
               { k: "Esc", t: strings.t("hintClose") }
             ]
@@ -979,8 +1396,9 @@ Item {
           textFormat: Text.PlainText
           anchors { right: parent.right; verticalCenter: footer.verticalCenter }
           visible: !!root.board
-          text: root.board ? (root.board.kind === "git" ? root.board.branch + (root.layout ? "  ·  " + root.layout.name : "")
-                                                       : (root.board.source || "") + (root.layout ? "  ·  " + root.layout.name : "")) : ""
+          text: !root.board ? "" : (root.board.kind === "git" ? root.board.branch
+                                 : root.board.kind === "standard" ? (root.board.description || root.board.xkb + (root.board.variant ? " (" + root.board.variant + ")" : ""))
+                                 : (root.board.source || "")) + (root.layout ? "  ·  " + root.layout.name : "")
           color: root.foreground
           opacity: 0.4
           elide: Text.ElideLeft
@@ -1016,7 +1434,7 @@ Item {
                 textFormat: Text.PlainText
                 width: parent.width
                 wrapMode: Text.Wrap
-                text: strings.t("pickLayout")
+                text: root.chooserStep === "type" ? strings.t("pickLayout") : strings.t("pickXkb")
                 color: root.foreground
                 font.family: root.fontFamily
                 font.pixelSize: Style.font.heading
@@ -1026,49 +1444,150 @@ Item {
                 textFormat: Text.PlainText
                 width: parent.width
                 wrapMode: Text.Wrap
-                text: strings.t("pickLayoutHint")
+                text: root.chooserStep === "type" ? strings.t("pickLayoutHint")
+                    : strings.t("pickXkbHint").arg(root.layouts[root.chooserLayout] ? root.layouts[root.chooserLayout].name : "")
                 color: root.foreground
                 opacity: 0.6
                 font.family: root.fontFamily
                 font.pixelSize: Style.font.body
               }
               Item { width: 1; height: Style.spacing.sm }
+
               Repeater {
-                model: root.layoutIds
-                Rectangle {
+                model: root.chooserStep === "type" ? root.chooserTypes : []
+                Column {
+                  id: typeEntry
                   required property var modelData
                   required property int index
                   width: chooser.width
-                  height: Style.spacing.popupRowHeight + Style.spacing.md
+                  readonly property var info: root.layouts[modelData] || ({})
+                  readonly property bool firstOfGroup: index === 0 || (root.layouts[root.chooserTypes[index - 1]] || {}).kind !== info.kind
+                  Text {
+                    textFormat: Text.PlainText
+                    visible: typeEntry.firstOfGroup
+                    topPadding: typeEntry.index === 0 ? 0 : Style.spacing.lg
+                    bottomPadding: Style.spacing.sm
+                    leftPadding: Style.spacing.md
+                    text: typeEntry.info.kind === "standard" ? strings.t("standardGroup") : strings.t("zmkGroup")
+                    color: root.accent
+                    font.family: root.fontFamily
+                    font.pixelSize: Style.font.caption
+                    font.bold: true
+                    font.capitalization: Font.AllUppercase
+                    font.letterSpacing: 1
+                  }
+                  Rectangle {
+                    width: chooser.width
+                    height: Style.spacing.popupRowHeight
+                    radius: Math.max(root.cornerRadius, Style.space(4))
+                    readonly property bool current: typeEntry.index === root.layoutCursor
+                    color: current ? Util.alpha(root.accent, 0.16) : (pickMouse.containsMouse ? Util.alpha(root.foreground, 0.06) : "transparent")
+                    border.width: current ? 1 : 0
+                    border.color: Util.alpha(root.accent, 0.6)
+                    Text {
+                      textFormat: Text.PlainText
+                      anchors { left: parent.left; verticalCenter: parent.verticalCenter; leftMargin: Style.spacing.xxl }
+                      text: typeEntry.info.name || typeEntry.modelData
+                      color: parent.current ? root.accent : root.foreground
+                      font.family: root.fontFamily
+                      font.pixelSize: Style.font.title
+                    }
+                    Text {
+                      textFormat: Text.PlainText
+                      anchors { right: parent.right; verticalCenter: parent.verticalCenter; rightMargin: Style.spacing.xxl }
+                      text: typeEntry.info.keyCount ? typeEntry.info.keyCount + " keys" : ""
+                      color: root.foreground
+                      opacity: 0.5
+                      font.family: root.fontFamily
+                      font.pixelSize: Style.font.body
+                    }
+                    MouseArea {
+                      id: pickMouse
+                      anchors.fill: parent
+                      hoverEnabled: true
+                      cursorShape: Qt.PointingHandCursor
+                      onContainsMouseChanged: if (containsMouse) root.layoutCursor = typeEntry.index
+                      onClicked: root.chooseType(typeEntry.modelData)
+                    }
+                  }
+                }
+              }
+
+              Rectangle {
+                visible: root.chooserStep === "xkb"
+                width: chooser.width
+                height: Style.spacing.controlHeight + Style.space(6)
+                radius: height / 2
+                color: Util.alpha(root.accent, 0.08)
+                border.width: 1
+                border.color: Util.alpha(root.accent, 0.6)
+                Text {
+                  textFormat: Text.PlainText
+                  anchors { left: parent.left; verticalCenter: parent.verticalCenter; leftMargin: Style.spacing.xxl }
+                  text: "  " + (root.xkbFilter || strings.t("xkbPlaceholder"))
+                  color: root.foreground
+                  opacity: root.xkbFilter ? 1 : 0.5
+                  font.family: root.fontFamily
+                  font.pixelSize: Style.font.body
+                }
+                Text {
+                  textFormat: Text.PlainText
+                  anchors { right: parent.right; verticalCenter: parent.verticalCenter; rightMargin: Style.spacing.xxl }
+                  text: root.xkbMatches.length
+                  color: root.foreground
+                  opacity: 0.45
+                  font.family: root.fontFamily
+                  font.pixelSize: Style.font.caption
+                }
+              }
+
+              ListView {
+                id: xkbList
+                visible: root.chooserStep === "xkb"
+                width: chooser.width
+                height: visible ? Math.min(Style.space(420), card.height * 0.5) : 0
+                clip: true
+                model: root.chooserStep === "xkb" ? root.xkbMatches : []
+                boundsBehavior: Flickable.StopAtBounds
+                currentIndex: root.xkbCursor
+                highlightMoveDuration: 0
+                delegate: Rectangle {
+                  id: xkbRow
+                  required property var modelData
+                  required property int index
+                  width: xkbList.width
+                  height: Style.spacing.popupRowHeight
                   radius: Math.max(root.cornerRadius, Style.space(4))
-                  readonly property bool current: index === root.layoutCursor
-                  color: current ? Util.alpha(root.accent, 0.16) : (pickMouse.containsMouse ? Util.alpha(root.foreground, 0.06) : "transparent")
+                  readonly property bool current: index === root.xkbCursor
+                  readonly property bool isOs: modelData.layout === root.osLayout.layout && modelData.variant === root.osLayout.variant
+                  color: current ? Util.alpha(root.accent, 0.16) : (xkbMouse.containsMouse ? Util.alpha(root.foreground, 0.06) : "transparent")
                   border.width: current ? 1 : 0
                   border.color: Util.alpha(root.accent, 0.6)
                   Text {
                     textFormat: Text.PlainText
-                    anchors { left: parent.left; verticalCenter: parent.verticalCenter; leftMargin: Style.spacing.xxl }
-                    text: root.layouts[modelData] ? root.layouts[modelData].name : modelData
-                    color: parent.current ? root.accent : root.foreground
-                    font.family: root.fontFamily
-                    font.pixelSize: Style.font.title
-                  }
-                  Text {
-                    textFormat: Text.PlainText
-                    anchors { right: parent.right; verticalCenter: parent.verticalCenter; rightMargin: Style.spacing.xxl }
-                    text: root.layouts[modelData] ? root.layouts[modelData].keyCount + " keys" : ""
-                    color: root.foreground
-                    opacity: 0.5
+                    anchors { left: parent.left; right: xkbCode.left; verticalCenter: parent.verticalCenter; leftMargin: Style.spacing.xxl; rightMargin: Style.spacing.lg }
+                    elide: Text.ElideRight
+                    text: xkbRow.modelData.description + (xkbRow.isOs ? "  ·  " + strings.t("thisPc") : "")
+                    color: xkbRow.current ? root.accent : root.foreground
                     font.family: root.fontFamily
                     font.pixelSize: Style.font.body
                   }
+                  Text {
+                    id: xkbCode
+                    textFormat: Text.PlainText
+                    anchors { right: parent.right; verticalCenter: parent.verticalCenter; rightMargin: Style.spacing.xxl }
+                    text: xkbRow.modelData.layout + (xkbRow.modelData.variant ? " " + xkbRow.modelData.variant : "")
+                    color: root.foreground
+                    opacity: 0.45
+                    font.family: root.fontFamily
+                    font.pixelSize: Style.font.caption
+                  }
                   MouseArea {
-                    id: pickMouse
+                    id: xkbMouse
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onContainsMouseChanged: if (containsMouse) root.layoutCursor = index
-                    onClicked: root.pickFile(modelData)
+                    onClicked: root.chooseXkb(xkbRow.modelData)
                   }
                 }
               }

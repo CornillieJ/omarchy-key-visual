@@ -101,8 +101,8 @@ test("a shifted key only reaches binds that include SHIFT", () => {
     { key: "equal", mods: M.MOD_SUPER, description: "Grow" },
     { key: "equal", mods: M.MOD_SUPER | M.MOD_SHIFT, description: "Grow more" }
   ])
-  assert.deepEqual(M.bindsForKey(index, "equal", M.MOD_SHIFT).map((b) => b.description), ["Grow more"])
-  assert.equal(M.bindsForKey(index, "equal", 0).length, 2)
+  assert.deepEqual(M.bindsForKey(index, { key: "equal" }, M.MOD_SHIFT).map((b) => b.description), ["Grow more"])
+  assert.equal(M.bindsForKey(index, { key: "equal" }, 0).length, 2)
 })
 
 test("free keys are plain keys without binds", () => {
@@ -196,4 +196,140 @@ test("silent watchers and hardware switches are not binds", () => {
   ]
   assert.deepEqual(M.parseHyprBinds(JSON.stringify(raw)).map((b) => b.description), ["Stop dictation"])
   assert.ok(!binds.some((b) => b.description === "global"))
+})
+
+test("expands #define macros, including function-like ones", () => {
+  const km = M.parseKeymap(`#define LOWER 1
+#define HRM(a, b) &ht LSHFT a &ht LALT b
+/ { keymap { compatible = "zmk,keymap";
+  base { bindings = <HRM(A, S) &mo LOWER &kp BKSP>; };
+  lower { bindings = <&kp N1 &kp N2 &trans &kp GRAV>; };
+}; };`)
+  assert.deepEqual(km.layers[0].bindings, ["&ht LSHFT A", "&ht LALT S", "&mo 1", "&kp BKSP"])
+  const a = M.classifyBinding(km.layers[0].bindings[0], km.layers)
+  assert.deepEqual([a.kind, a.key, a.hold], ["key", "a", "Shift"])
+  assert.equal(M.classifyBinding("&mo 1", km.layers).label, "lower")
+  assert.equal(M.classifyBinding("&kp BKSP", km.layers).key, "backspace")
+  assert.deepEqual(M.layerCountMismatch(km, 4), null)
+  assert.deepEqual(M.layerCountMismatch(km, 5), { layer: "base", count: 4 })
+})
+
+const layoutFile = (id) => JSON.parse(fs.readFileSync(path.join(__dirname, "..", "layouts", id + ".json"), "utf8"))
+
+test("standard keyboards take their labels from the OS layout", () => {
+  const be = M.buildStandardKeymap(layoutFile("iso-full"), M.parseXkbKeymap(fixture("xkb-be.txt")), "Belgian")
+  const us = M.buildStandardKeymap(layoutFile("ansi-full"), M.parseXkbKeymap(fixture("xkb-us.txt")), "English (US)")
+  const at = (km, code) => km.layers[0].infos.find((i) => i.code === code)
+  assert.equal(be.layers[0].infos.length, 105)
+  assert.deepEqual([at(be, 24).key, at(be, 24).label], ["a", "A"])
+  assert.deepEqual([at(be, 10).key, at(be, 10).label, at(be, 10).hold], ["ampersand", "&", "1"])
+  assert.equal(at(be, 133).kind, "mod")
+  assert.equal(at(be, 108).label, "AltGr")
+  assert.deepEqual([at(us, 24).key, at(us, 10).key, at(us, 36).key], ["q", "1", "return"])
+  assert.equal(M.layerCountMismatch(be, 105), null)
+})
+
+test("keycode binds follow the physical key, keysym binds the symbol", () => {
+  const be = M.buildStandardKeymap(layoutFile("iso-full"), M.parseXkbKeymap(fixture("xkb-be.txt")), "Belgian")
+  const index = M.indexBinds([
+    { key: "1", code: 10, mods: M.MOD_SUPER, description: "Workspace 1" },
+    { key: "a", code: 0, mods: M.MOD_SUPER, description: "A bind" }
+  ])
+  const keys = M.buildLayer(be, 0, 0, index)
+  const key = (code) => keys.find((k) => k.code === code)
+  assert.deepEqual(key(10).binds.map((b) => b.description), ["Workspace 1"])
+  assert.deepEqual(key(24).binds.map((b) => b.description), ["A bind"])
+  assert.equal(key(38).free, true)
+  const found = M.locateKey(be, [0], 0, "", 24)
+  assert.deepEqual([found.positions.length, found.info.key], [1, "a"])
+  assert.equal(M.findBinds(M.parseHyprBinds([{ modmask: 64, key: "", keycode: 10, has_description: true, description: "W1", submap: "" }]), found.info, 64).length, 0)
+})
+
+test("zmk keys get US keycodes so code binds still land", () => {
+  const index = M.indexBinds(binds)
+  const numbers = M.buildLayer(black, black.layers.findIndex((l) => l.name === "Numbers_Media"), 0, index)
+  const seven = numbers.find((k) => k.key === "7")
+  assert.equal(seven.code, 16)
+  assert.ok(seven.binds.some((b) => /workspace 7/i.test(b.description)))
+})
+
+test("the xkb layout list parses with variants", () => {
+  const list = M.parseXkbList(fixture("xkb-list.txt"))
+  assert.ok(list.length > 500)
+  assert.ok(list.some((l) => l.layout === "be" && l.variant === "" && /Belgian/.test(l.description)))
+  assert.ok(list.some((l) => l.layout === "us" && l.variant === "colemak_dh"))
+})
+
+test("shipped layouts are well formed", () => {
+  for (const f of fs.readdirSync(path.join(__dirname, "..", "layouts"))) {
+    const l = layoutFile(f.replace(/\.json$/, ""))
+    assert.equal(l.keys.length, l.keyCount, f)
+    assert.ok(l.keys.every((k) => k.w > 0 && k.h > 0), f)
+    if (l.kind === "standard") assert.ok(l.keys.every((k) => k.name && k.code > 8), f)
+  }
+})
+
+test("modifier keys get their own colour, apart from every combo", () => {
+  const theme = { background: "#1a1b26", accent: "#7aa2f7", magenta: "#bb9af7", cyan: "#7dcfff", orange: "#ff9e64", red: "#f7768e", green: "#9ece6a", yellow: "#e0af68" }
+  const combos = [64, 65, 68, 72, 4]
+  const { combos: colors, mods } = M.assignColors(combos, theme)
+  const comboHexes = combos.map((c) => colors[c])
+  assert.equal(new Set(comboHexes).size, combos.length)
+  for (const m of [1, 4, 8, 64]) assert.ok(mods[m])
+  assert.equal(new Set(Object.values(mods)).size, 4)
+  assert.ok(!comboHexes.includes(mods[1]) && !comboHexes.includes(mods[8]))
+})
+
+test("a combo lights up the modifier keys and home-row mods that send it", () => {
+  const km = M.parseKeymap(`/ { keymap { compatible = "zmk,keymap";
+    base { bindings = <&kp LGUI &mt LSHFT A &kp T &kp RSHFT &lt 1 B>; };
+    other { bindings = <&trans &trans &trans &trans &trans>; };
+  }; };`)
+  const keys = M.buildLayer(km, 0, 0, M.indexBinds([]))
+  const lit = M.modifierHighlights(keys, 65, { 64: "#super", 1: "#shift", 4: "#ctrl", 8: "#alt" })
+  assert.deepEqual(lit, { 0: "#super", 1: "#shift", 3: "#shift" })
+  assert.deepEqual(M.modifierHighlights(keys, 0, {}), {})
+})
+
+test("search matches every word against descriptions and combos", () => {
+  const list = binds
+  const hits = M.searchBinds(list, "workspace")
+  assert.ok(hits.length > 5)
+  assert.ok(hits.every((b) => /workspace/i.test(b.description) || /workspace/i.test(M.comboLabel(b.mods, b.key))))
+  const narrow = M.searchBinds(list, "super workspace 3")
+  assert.ok(narrow.length >= 1 && narrow.length < hits.length)
+  assert.equal(M.searchBinds(list, "zzzz-nothing").length, 0)
+})
+
+test("SHIFT+9 lands on the ( key, plain 9 on the 9 key", () => {
+  const km = M.parseKeymap(`/ { keymap { compatible = "zmk,keymap";
+    base { bindings = <&kp N9 &kp A &mo 1>; };
+    sym { bindings = <&kp LPAR &kp N9 &trans>; };
+  }; };`)
+  assert.deepEqual(M.locateKey(km, [0, 1], 0, "9", 0, M.MOD_SHIFT | M.MOD_SUPER), { layer: 1, positions: [0], info: M.layerInfos(km, 1)[0] })
+  assert.deepEqual(M.locateKey(km, [0, 1], 0, "9", 0, M.MOD_SUPER).positions, [0])
+  assert.equal(M.locateKey(km, [0, 1], 0, "9", 0, M.MOD_SUPER).layer, 0)
+  assert.deepEqual(M.locateKey(km, [0, 1], 1, "9", 0, 0).positions, [1])
+  assert.equal(M.locateKey(km, [0], 0, "9", 0, M.MOD_SHIFT).layer, 0)
+})
+
+test("timing decides between the ( key and SHIFT on the 9 key", () => {
+  const km = M.parseKeymap(`/ { keymap { compatible = "zmk,keymap";
+    base { bindings = <&kp N9 &kp LSHFT &mo 1>; };
+    sym { bindings = <&kp LPAR &trans &trans>; };
+  }; };`)
+  const S = M.MOD_SHIFT, G = M.MOD_SUPER
+  const together = M.resolvePress(km, [0, 1], 0, "9", 0, S | G, S, false, false)
+  assert.deepEqual([together.found.layer, together.found.info.label, together.twin], [1, "(", null])
+  const held = M.resolvePress(km, [0, 1], 0, "9", 0, S | G, 0, false, false)
+  assert.deepEqual([held.found.layer, held.found.info.label, held.twin], [0, "9", null])
+  const both = M.resolvePress(km, [0, 1], 0, "9", 0, S | G, 0, false, true)
+  assert.deepEqual([both.found.info.label, both.twin.info.label, both.twin.layer], ["9", "(", 1])
+  const unsure = M.resolvePress(km, [0, 1], 0, "9", 0, S | G, S, true, false)
+  assert.deepEqual([unsure.found.info.label, unsure.twin.info.label], ["(", "9"])
+  assert.equal(M.resolvePress(km, [0, 1], 0, "9", 0, G, 0, true, true).twin, null)
+})
+
+test("every parsed bind has a unique id", () => {
+  assert.equal(new Set(binds.map((b) => b.id)).size, binds.length)
 })

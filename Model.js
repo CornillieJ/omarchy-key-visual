@@ -102,6 +102,25 @@ var ZMK_KEYS = (function() {
   add("C_PREVIOUS C_PREV K_PREVIOUS K_PREV", "xf86audioprev")
   add("C_STOP K_STOP", "xf86audiostop")
   add("C_PAUSE", "xf86audiopause")
+  add("K_UNDO", "undo")
+  add("K_AGAIN K_REDO", "redo")
+  add("K_FIND", "find")
+  add("K_HELP", "help")
+  add("KP_EQUAL", "kp_equal")
+  add("C_EJECT K_EJECT", "xf86eject")
+  // Names from ZMK before 2.0 that old keymaps still use.
+  add("BKSP", "backspace")
+  add("GRAV", "grave")
+  add("EQL", "equal")
+  add("CMMA", "comma")
+  add("RET", "return")
+  add("VOLU M_VOLU", "xf86audioraisevolume")
+  add("VOLD M_VOLD", "xf86audiolowervolume")
+  add("M_NEXT", "xf86audionext")
+  add("M_PREV", "xf86audioprev")
+  add("M_PLAY", "xf86audioplay")
+  add("M_STOP", "xf86audiostop")
+  add("M_MUTE", "xf86audiomute")
   add("C_REWIND C_RW K_REWIND", "xf86audiorewind")
   add("C_FAST_FORWARD C_FF K_FAST_FORWARD", "xf86audioforward")
   add("C_BRIGHTNESS_INC C_BRI_UP C_BRI_INC", "xf86monbrightnessup")
@@ -209,6 +228,17 @@ function canonicalFromKeycode(code) {
   return XKB_KEYCODES[code] || ""
 }
 
+// ZMK keymaps assume a US OS layout, so their keys get the US keycode.
+var US_CODES = (function() {
+  var t = {}
+  for (var code in XKB_KEYCODES) if (!t[XKB_KEYCODES[code]]) t[XKB_KEYCODES[code]] = Number(code)
+  return t
+})()
+
+function usKeycode(canonical) {
+  return US_CODES[canonical] || 0
+}
+
 // Qt key codes to canonical names. Shifted symbols fold back to their US key,
 // because Hyprland binds the unshifted key plus SHIFT.
 var QT_KEYS = (function() {
@@ -257,9 +287,9 @@ function modsLabel(mask) {
   return list.length ? list.join(" + ") : "No modifier"
 }
 
-function comboLabel(mask, canonical) {
+function comboLabel(mask, canonical, label) {
   var list = modsList(mask)
-  list.push(keyLabel(canonical))
+  list.push(label || keyLabel(canonical))
   return list.join(" + ")
 }
 
@@ -325,6 +355,91 @@ function matchingBrace(text, open) {
   return -1
 }
 
+// Splits a macro's arguments at top-level commas.
+function splitArgs(text) {
+  var out = [], depth = 0, current = ""
+  for (var i = 0; i < text.length; i++) {
+    var c = text[i]
+    if (c === "(") depth++
+    else if (c === ")") depth--
+    if (c === "," && depth === 0) { out.push(current.trim()); current = "" }
+    else current += c
+  }
+  out.push(current.trim())
+  return out
+}
+
+// A small C preprocessor: object and function-like #define, which keymaps
+// use for layer names and home-row-mod shorthands. #include and #if lines
+// are dropped; anything defined in an included file stays unexpanded.
+function expandDefines(text) {
+  var source = String(text || "").replace(/\\\r?\n/g, " ")
+  var defines = {}
+  var kept = []
+  source.split("\n").forEach(function(line) {
+    var m = /^\s*#\s*define\s+([A-Za-z_]\w*)(\(([^)]*)\))?(.*)$/.exec(line)
+    if (m) {
+      defines[m[1]] = { params: m[2] !== undefined ? m[3].split(",").map(function(p) { return p.trim() }).filter(function(p) { return p.length }) : null,
+                        body: m[4].trim() }
+      kept.push("")
+    } else if (/^\s*#/.test(line)) {
+      kept.push("")
+    } else {
+      kept.push(line)
+    }
+  })
+  var out = kept.join("\n")
+  var names = Object.keys(defines)
+  if (!names.length) return out
+
+  function expandOnce(input) {
+    var changed = false
+    var pattern = /[A-Za-z_]\w*/g
+    var result = ""
+    var last = 0
+    var m
+    while ((m = pattern.exec(input)) !== null) {
+      var def = defines[m[0]]
+      var before = m.index > 0 ? input[m.index - 1] : ""
+      if (!def || before === "&" || before === "\"") continue
+      var end = m.index + m[0].length
+      var replacement
+      if (def.params === null) {
+        replacement = def.body
+      } else {
+        var open = end
+        while (open < input.length && /\s/.test(input[open])) open++
+        if (input[open] !== "(") continue
+        var depth = 0, close = -1
+        for (var i = open; i < input.length; i++) {
+          if (input[i] === "(") depth++
+          else if (input[i] === ")") { depth--; if (depth === 0) { close = i; break } }
+        }
+        if (close < 0) continue
+        var args = splitArgs(input.slice(open + 1, close))
+        replacement = def.body
+        def.params.forEach(function(param, k) {
+          replacement = replacement.replace(new RegExp("\\b" + param + "\\b", "g"), args[k] !== undefined ? args[k] : "")
+        })
+        replacement = replacement.replace(/\s*##\s*/g, "")
+        end = close + 1
+      }
+      result += input.slice(last, m.index) + replacement
+      last = end
+      pattern.lastIndex = end
+      changed = true
+    }
+    return { text: result + input.slice(last), changed: changed }
+  }
+
+  for (var pass = 0; pass < 8; pass++) {
+    var step = expandOnce(out)
+    out = step.text
+    if (!step.changed) break
+  }
+  return out
+}
+
 // Splits "&kp A &lt 3 BSPC &kp LS(LA(SLASH))" into one string per binding.
 function splitBindings(text) {
   var out = []
@@ -349,7 +464,7 @@ function splitBindings(text) {
 
 // Returns { layers: [{ name, label, bindings: [string] }] } or { error }.
 function parseKeymap(text) {
-  var source = stripComments(text)
+  var source = expandDefines(stripComments(text))
   var marker = source.search(/compatible\s*=\s*"zmk,keymap"/)
   if (marker < 0) return { error: "No ZMK keymap found (no node with compatible = \"zmk,keymap\")." }
   var open = source.lastIndexOf("{", marker)
@@ -421,7 +536,7 @@ function classifyBinding(binding, layers) {
   var behavior = (parts[0] || "").replace(/^&/, "")
   var params = parts.slice(1)
   var rest = params.join(" ")
-  var out = { kind: "fn", key: "", mods: 0, label: behavior, hold: "", raw: binding }
+  var out = { kind: "fn", key: "", mods: 0, label: behavior, hold: "", holdMods: 0, raw: binding }
 
   function asKey(param) {
     var resolved = resolveKeyParam(param)
@@ -437,7 +552,7 @@ function classifyBinding(binding, layers) {
   }
 
   switch (behavior) {
-  case "kp": case "kt": case "key_press": case "key_toggle":
+  case "kp": case "kt": case "key_press": case "key_toggle": case "cp":
     asKey(rest); break
   case "sk": case "sticky_key":
     asKey(rest); if (out.kind === "mod") out.hold = "sticky"; break
@@ -456,8 +571,18 @@ function classifyBinding(binding, layers) {
     var holdMod = resolveKeyParam(params[0])
     asKey(params.slice(1).join(" "))
     out.hold = holdMod && holdMod.kind === "mod" ? modName(holdMod.mask) : params[0]
+    out.holdMods = holdMod && holdMod.kind === "mod" ? holdMod.mask : 0
     break
   default:
+    // Custom hold-taps (&ht LSHFT A, &hm LGUI A): the tap is the last
+    // parameter, the hold the first.
+    if (!BEHAVIOR_LABELS[behavior] && params.length === 2 && resolveKeyParam(params[1]) && resolveKeyParam(params[1]).kind === "key") {
+      asKey(params[1])
+      var held = resolveKeyParam(params[0])
+      out.hold = held && held.kind === "mod" ? modName(held.mask) : (isFinite(Number(params[0])) ? layerName(layers, Number(params[0])) : params[0])
+      out.holdMods = held && held.kind === "mod" ? held.mask : 0
+      break
+    }
     out.kind = "fn"
     out.label = BEHAVIOR_LABELS[behavior] || behavior
     if (behavior === "bt" && params[0]) out.hold = params[0].replace(/^BT_/, "").toLowerCase()
@@ -489,22 +614,31 @@ function parseHyprBinds(json) {
       var dispatcher = String(b.dispatcher || "").replace(/^HL\.Dispatcher\((.*)\)$/, "$1")
       description = dispatcher + (b.arg && !/^\d+$/.test(String(b.arg)) ? " " + b.arg : "")
     }
-    out.push({ key: key, mods: (Number(b.modmask) || 0) & MOD_MASK, description: description, mouse: !!b.mouse })
+    var code = Number(b.keycode) || (/^code:\d+$/.test(String(b.key)) ? Number(String(b.key).slice(5)) : 0)
+    out.push({ id: out.length, key: key, code: code, mods: (Number(b.modmask) || 0) & MOD_MASK, description: description, mouse: !!b.mouse })
   })
   return out
 }
 
-// { canonical: [bind, ...] }
+// Keysym binds match a key by its symbol in the OS layout, keycode binds
+// (code:10) by the physical key.
+function bindMatches(bind, target) {
+  return bind.code ? bind.code === target.code : bind.key === target.key
+}
+
 function indexBinds(binds) {
-  var index = {}
-  binds.forEach(function(b) { (index[b.key] = index[b.key] || []).push(b) })
+  var index = { byKey: {}, byCode: {} }
+  binds.forEach(function(b) {
+    if (b.code) (index.byCode[b.code] = index.byCode[b.code] || []).push(b)
+    else (index.byKey[b.key] = index.byKey[b.key] || []).push(b)
+  })
   return index
 }
 
 // Binds a physical key can trigger. A key that already sends SHIFT (like
 // "+", which is SHIFT+=) only reaches binds that include SHIFT.
-function bindsForKey(bindIndex, key, impliedMods) {
-  var list = bindIndex[key] || []
+function bindsForKey(bindIndex, target, impliedMods) {
+  var list = (bindIndex.byKey[target.key] || []).concat(target.code ? (bindIndex.byCode[target.code] || []) : [])
   if (!impliedMods) return list
   return list.filter(function(b) { return (b.mods & impliedMods) === impliedMods })
 }
@@ -528,28 +662,41 @@ function baseLayerIndex(layers, preferred, visible) {
   return visible && visible.length ? visible[0] : 0
 }
 
+// Classified keys of one layer, computed once per keymap.
+function layerInfos(keymap, index) {
+  var layer = keymap.layers[index]
+  if (!layer.infos) {
+    layer.infos = layer.bindings.map(function(binding) {
+      var info = classifyBinding(binding, keymap.layers)
+      info.code = info.kind === "key" ? usKeycode(info.key) : 0
+      return info
+    })
+  }
+  return layer.infos
+}
+
 // Everything the view needs for one layer: one entry per physical key.
 function buildLayer(keymap, layerIndex, baseIndex, bindIndex) {
-  var layers = keymap.layers
-  var layer = layers[layerIndex]
-  var base = layers[baseIndex]
-  return layer.bindings.map(function(binding, position) {
-    var info = classifyBinding(binding, layers)
+  var infos = layerInfos(keymap, layerIndex)
+  var baseInfos = keymap.layers[baseIndex] ? layerInfos(keymap, baseIndex) : null
+  return infos.map(function(info, position) {
     var dimmed = false
-    if (info.kind === "trans" && base && layerIndex !== baseIndex) {
-      info = classifyBinding(base.bindings[position], layers)
+    if (info.kind === "trans" && baseInfos && layerIndex !== baseIndex) {
+      info = baseInfos[position]
       dimmed = true
     }
-    var binds = info.kind === "key" ? bindsForKey(bindIndex, info.key, info.mods) : []
+    var binds = info.kind === "key" ? bindsForKey(bindIndex, info, info.mods) : []
     var combos = []
     binds.forEach(function(b) { if (combos.indexOf(b.mods) < 0) combos.push(b.mods) })
     return {
       position: position,
       kind: info.kind,
       key: info.key,
+      code: info.code || 0,
       mods: info.mods,
       label: info.label,
       hold: info.hold || "",
+      holdMods: info.holdMods || 0,
       dimmed: dimmed,
       binds: binds,
       combos: sortCombos(combos),
@@ -560,38 +707,155 @@ function buildLayer(keymap, layerIndex, baseIndex, bindIndex) {
 
 // Binds whose key sits on none of the given layers.
 function unreachableBinds(keymap, layerIndexes, binds) {
-  var reachable = {}
+  var keys = {}, codes = {}
   layerIndexes.forEach(function(i) {
-    keymap.layers[i].bindings.forEach(function(binding) {
-      var info = classifyBinding(binding, keymap.layers)
-      if (info.kind === "key") reachable[info.key] = true
+    layerInfos(keymap, i).forEach(function(info) {
+      if (info.kind !== "key") return
+      keys[info.key] = true
+      if (info.code) codes[info.code] = true
     })
   })
-  return binds.filter(function(b) { return !reachable[b.key] })
+  return binds.filter(function(b) { return b.code ? !codes[b.code] : !keys[b.key] })
 }
 
 // Where a pressed key lives. Prefers the current layer, then the shown
-// layers in keymap order. Returns { layer, positions } or null.
-function locateKey(keymap, layerIndexes, currentLayer, key) {
-  function positionsOn(index) {
-    var out = []
-    keymap.layers[index].bindings.forEach(function(binding, position) {
-      var info = classifyBinding(binding, keymap.layers)
-      if (info.kind === "key" && info.key === key) out.push(position)
+// layers in keymap order. Standard keyboards match the physical keycode,
+// ZMK keymaps the key name. Returns { layer, positions, info } or null.
+//
+// A ZMK key like "(" sends SHIFT+9, the same keystroke as SHIFT on the 9
+// key. With mods known, keys whose built-in modifiers are all held win, the
+// most built-in modifiers first, so SHIFT+9 lands on "(" and plain 9 on 9.
+function locateKey(keymap, layerIndexes, currentLayer, key, code, mods) {
+  var byCode = !!keymap.standard && !!code
+  var known = mods !== undefined && mods >= 0
+  function positionsOn(index, strict) {
+    var best = -2, out = []
+    layerInfos(keymap, index).forEach(function(info, position) {
+      if (info.kind !== "key" || !(byCode ? info.code === code : info.key === key)) return
+      var implied = info.mods || 0
+      var score = 0
+      if (known) {
+        if (implied & ~mods) { if (strict) return; score = -1 }
+        else score = bitCount(implied)
+      }
+      if (score > best) { best = score; out = [] }
+      if (score === best) out.push(position)
     })
-    return out
+    return { score: best, positions: out }
   }
   var order = [currentLayer].concat(layerIndexes.filter(function(i) { return i !== currentLayer }))
-  for (var i = 0; i < order.length; i++) {
-    if (layerIndexes.indexOf(order[i]) < 0) continue
-    var found = positionsOn(order[i])
-    if (found.length) return { layer: order[i], positions: found }
+  order = order.filter(function(i) { return layerIndexes.indexOf(i) >= 0 })
+  var passes = known ? [true, false] : [false]
+  for (var p = 0; p < passes.length; p++) {
+    var pick = null
+    for (var i = 0; i < order.length; i++) {
+      var found = positionsOn(order[i], passes[p])
+      if (found.positions.length && (!pick || found.score > pick.score)) pick = { layer: order[i], score: found.score, positions: found.positions }
+    }
+    if (pick) return { layer: pick.layer, positions: pick.positions, info: layerInfos(keymap, pick.layer)[pick.positions[0]] }
   }
   return null
 }
 
-function findBinds(binds, key, mods) {
-  return binds.filter(function(b) { return b.key === key && b.mods === mods })
+// A keypress whose modifiers may be built into a key ("(" is SHIFT+9).
+// implicitMask: modifiers that arrived together with the key, or that the
+// window never saw go down. Returns { found, twin } where twin is the other
+// key that sends the same keystroke, kept only when asked for or unsure.
+function resolvePress(keymap, layerIndexes, currentLayer, key, code, mods, implicitMask, unsure, showBoth) {
+  var found = locateKey(keymap, layerIndexes, currentLayer, key, code, mods & implicitMask)
+  if (!found) return null
+  var other = locateKey(keymap, layerIndexes, currentLayer, key, code, found.info.mods ? 0 : mods)
+  if (other && (other.info.mods || 0) === (found.info.mods || 0)) other = null
+  return { found: found, twin: other && (showBoth || unsure) ? other : null }
+}
+
+function findBinds(binds, target, mods) {
+  return binds.filter(function(b) { return b.mods === mods && bindMatches(b, target) })
+}
+
+// --------------------------------------------------------- standard keyboards
+
+var KEYSYM_CHARS = {
+  ampersand: "&", quotedbl: "\"", apostrophe: "'", parenleft: "(", parenright: ")", section: "§",
+  exclam: "!", minus: "-", equal: "=", plus: "+", dollar: "$", percent: "%", numbersign: "#",
+  asterisk: "*", slash: "/", backslash: "\\", bar: "|", at: "@", bracketleft: "[", bracketright: "]",
+  braceleft: "{", braceright: "}", grave: "`", asciitilde: "~", asciicircum: "^", underscore: "_",
+  question: "?", period: ".", comma: ",", semicolon: ";", colon: ":", less: "<", greater: ">",
+  twosuperior: "²", threesuperior: "³", degree: "°", sterling: "£", mu: "µ", notsign: "¬",
+  exclamdown: "¡", questiondown: "¿", ssharp: "ß", eacute: "é", egrave: "è", agrave: "à", ugrave: "ù",
+  ccedilla: "ç", udiaeresis: "ü", odiaeresis: "ö", adiaeresis: "ä", ntilde: "ñ", oslash: "ø", ae: "æ",
+  aring: "å", masculine: "º", ordfeminine: "ª", dead_acute: "´", dead_grave: "`", dead_circumflex: "^",
+  dead_diaeresis: "¨", dead_tilde: "~", dead_cedilla: "¸", dead_caron: "ˇ", dead_abovering: "˚",
+  plusminus: "±", onehalf: "½", periodcentered: "·", guillemotleft: "«", guillemotright: "»", EuroSign: "€"
+}
+
+var KEYSYM_MODIFIERS = {
+  shift_l: MOD_SHIFT, shift_r: MOD_SHIFT, control_l: MOD_CTRL, control_r: MOD_CTRL,
+  alt_l: MOD_ALT, alt_r: MOD_ALT, meta_l: MOD_ALT, meta_r: MOD_ALT, super_l: MOD_SUPER, super_r: MOD_SUPER,
+  iso_level3_shift: -1, iso_level5_shift: -1, mode_switch: -1, hyper_l: -1, hyper_r: -1
+}
+
+var KEYSYM_CANONICAL = { kp_home: "kp_7", kp_up: "kp_8", kp_prior: "kp_9", kp_left: "kp_4", kp_begin: "kp_5",
+  kp_right: "kp_6", kp_end: "kp_1", kp_down: "kp_2", kp_next: "kp_3", kp_insert: "kp_0", kp_delete: "kp_decimal" }
+
+function keysymLabel(sym) {
+  if (!sym) return ""
+  if (KEYSYM_CHARS[sym]) return KEYSYM_CHARS[sym]
+  var lower = sym.toLowerCase()
+  if (sym.length === 1) return sym.toUpperCase()
+  if (KEY_LABELS[KEYSYM_CANONICAL[lower] || lower]) return KEY_LABELS[KEYSYM_CANONICAL[lower] || lower]
+  if (lower === "iso_level3_shift") return "AltGr"
+  return keyLabel(KEYSYM_CANONICAL[lower] || lower)
+}
+
+// Keycodes and symbols out of `xkbcli compile-keymap`.
+function parseXkbKeymap(text) {
+  var source = String(text || "")
+  var codes = {}, symbols = {}
+  var m
+  var codePattern = /<(\w+)>\s*=\s*(\d+)\s*;/g
+  while ((m = codePattern.exec(source)) !== null) codes[m[1]] = Number(m[2])
+  var aliasPattern = /alias\s+<(\w+)>\s*=\s*<(\w+)>\s*;/g
+  while ((m = aliasPattern.exec(source)) !== null) if (codes[m[2]] && !codes[m[1]]) codes[m[1]] = codes[m[2]]
+  var keyPattern = /key\s+<(\w+)>\s*\{([\s\S]*?)\}\s*;/g
+  while ((m = keyPattern.exec(source)) !== null) {
+    var list = /(?:^|[^\w\]])\[([^\]]*)\]/.exec(m[2])
+    if (list) symbols[m[1]] = list[1].split(",").map(function(v) { return v.trim() }).filter(function(v) { return v.length })
+  }
+  return { codes: codes, symbols: symbols }
+}
+
+// A one-layer keymap for a standard keyboard, labelled by an OS layout.
+function buildStandardKeymap(layout, xkb, title) {
+  var infos = layout.keys.map(function(k) {
+    var syms = xkb.symbols[k.name] || []
+    var sym = syms[0] || ""
+    var lower = sym.toLowerCase()
+    var code = xkb.codes[k.name] || k.code || 0
+    if (KEYSYM_MODIFIERS[lower] !== undefined) {
+      var mask = KEYSYM_MODIFIERS[lower]
+      return { kind: "mod", key: "", code: code, mods: mask > 0 ? mask : 0, label: mask > 0 ? modName(mask) : keysymLabel(sym), hold: "" }
+    }
+    if (!sym || sym === "NoSymbol") return { kind: "none", key: "", code: code, mods: 0, label: "", hold: "" }
+    var label = keysymLabel(sym)
+    var shifted = syms[1] && syms[1] !== "NoSymbol" ? keysymLabel(syms[1]) : ""
+    var hold = shifted && shifted !== label && shifted.toUpperCase() !== label.toUpperCase() ? shifted : ""
+    return { kind: "key", key: KEYSYM_CANONICAL[lower] || lower, code: code, mods: 0, label: label, hold: hold }
+  })
+  return { standard: true, layers: [{ name: "base", label: title || "base", bindings: infos.map(function() { return "" }), infos: infos }] }
+}
+
+// The layouts and variants `xkbcli list` knows, sorted by description.
+function parseXkbList(text) {
+  var out = []
+  var section = String(text || "").split(/^layouts:\s*$/m)[1] || ""
+  section.split(/^- /m).forEach(function(entry) {
+    var layout = /layout:\s*'([^']*)'/.exec(entry)
+    var variant = /variant:\s*'([^']*)'/.exec(entry)
+    var description = /description:\s*(.+)/.exec(entry)
+    if (layout && description) out.push({ layout: layout[1], variant: variant ? variant[1] : "", description: description[1].trim() })
+  })
+  return out.sort(function(a, b) { return a.description.localeCompare(b.description) })
 }
 
 // ------------------------------------------------------------------- layout
@@ -608,6 +872,14 @@ function keyCorners(k) {
 }
 
 // Bounding box of a whole layout, rotated keys included.
+// The first layer whose key count differs from the layout, or null.
+function layerCountMismatch(keymap, keyCount) {
+  for (var i = 0; i < keymap.layers.length; i++)
+    if (keymap.layers[i].bindings.length !== keyCount)
+      return { layer: keymap.layers[i].label, count: keymap.layers[i].bindings.length }
+  return null
+}
+
 function layoutBounds(keys) {
   var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
   keys.forEach(function(k) {
@@ -664,7 +936,45 @@ var PALETTE_ORDER = ["accent", "magenta", "cyan", "bright_blue", "orange", "red"
 // One distinct colour per combo, in combo order. Themes often reuse a colour
 // for several names, so near-duplicates (and colours close to the
 // background) are skipped and the rest is filled with spread-out hues.
-function assignComboColors(combos, theme) {
+var SINGLE_MODS = [MOD_SUPER, MOD_SHIFT, MOD_CTRL, MOD_ALT]
+
+// Each combo and each single modifier gets its own colour, so a modifier
+// key can light up in a colour no combo uses.
+function assignColors(combos, theme) {
+  var all = combos.slice()
+  SINGLE_MODS.forEach(function(m) { if (all.indexOf(m) < 0) all.push(m) })
+  var colors = assignComboColors(all, theme, combos)
+  var mods = {}
+  SINGLE_MODS.forEach(function(m) { mods[m] = colors[m] })
+  return { combos: colors, mods: mods }
+}
+
+// Keys that send or hold a modifier in mask: { position: colour }.
+function modifierHighlights(keys, mask, modColors) {
+  var out = {}
+  if (!mask) return out
+  keys.forEach(function(k) {
+    var bits = (k.kind === "mod" ? k.mods : k.holdMods || 0) & mask
+    if (!bits) return
+    for (var i = 0; i < SINGLE_MODS.length; i++)
+      if (bits & SINGLE_MODS[i]) { out[k.position] = modColors[SINGLE_MODS[i]]; return }
+  })
+  return out
+}
+
+// Binds whose description or combo contains every word of the query.
+function searchBinds(binds, query) {
+  var words = String(query || "").toLowerCase().split(/\s+/).filter(function(w) { return w.length })
+  return binds.filter(function(b) {
+    var hay = (b.description + " " + comboLabel(b.mods, b.key)).toLowerCase()
+    return words.every(function(w) { return hay.indexOf(w) >= 0 })
+  }).sort(function(a, b) {
+    return comboRank(a.mods) - comboRank(b.mods) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)
+  })
+}
+
+// Combos come first in the palette, single modifiers after them.
+function assignComboColors(combos, theme, firstPick) {
   var background = parseHex(theme.background) || { r: 0, g: 0, b: 0 }
   var used = []
   var candidates = []
@@ -677,7 +987,9 @@ function assignComboColors(combos, theme) {
   var light = (background.r + background.g + background.b) / 3 > 128
   var hue = 0
   var out = {}
-  sortCombos(combos).forEach(function(mask) {
+  var first = firstPick || combos
+  var order = sortCombos(first.slice()).concat(sortCombos(combos.filter(function(m) { return first.indexOf(m) < 0 })))
+  order.forEach(function(mask) {
     var c = candidates.length ? candidates.shift() : null
     while (!c) {
       var tryColor = hslToRgb(hue % 360, 0.75, light ? 0.42 : 0.62)
@@ -705,11 +1017,18 @@ if (typeof module !== "undefined") {
     maskFromQt: maskFromQt,
     maskFromModifierKey: maskFromModifierKey,
     splitBindings: splitBindings,
+    expandDefines: expandDefines,
     parseKeymap: parseKeymap,
     classifyBinding: classifyBinding,
     parseHyprBinds: parseHyprBinds,
     indexBinds: indexBinds,
     bindsForKey: bindsForKey,
+    bindMatches: bindMatches,
+    usKeycode: usKeycode,
+    layerInfos: layerInfos,
+    parseXkbKeymap: parseXkbKeymap,
+    buildStandardKeymap: buildStandardKeymap,
+    parseXkbList: parseXkbList,
     visibleLayerIndexes: visibleLayerIndexes,
     baseLayerIndex: baseLayerIndex,
     buildLayer: buildLayer,
@@ -717,6 +1036,11 @@ if (typeof module !== "undefined") {
     locateKey: locateKey,
     findBinds: findBinds,
     layoutBounds: layoutBounds,
+    layerCountMismatch: layerCountMismatch,
+    assignColors: assignColors,
+    modifierHighlights: modifierHighlights,
+    searchBinds: searchBinds,
+    resolvePress: resolvePress,
     parseThemeColors: parseThemeColors,
     assignComboColors: assignComboColors
   }

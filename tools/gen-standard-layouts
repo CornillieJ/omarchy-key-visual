@@ -1,0 +1,118 @@
+#!/usr/bin/env python3
+"""Generate the standard (non-ZMK) keyboard layouts in layouts/.
+
+Each key carries its XKB key name and keycode, so the plugin can label it
+with any OS keyboard layout (us, be, de, ...) through xkbcli.
+
+Usage: gen-standard-layouts [output-dir]
+"""
+import json
+import os
+import sys
+
+CODES = {
+    "ESC": 9, "FK01": 67, "FK02": 68, "FK03": 69, "FK04": 70, "FK05": 71, "FK06": 72, "FK07": 73,
+    "FK08": 74, "FK09": 75, "FK10": 76, "FK11": 95, "FK12": 96, "PRSC": 107, "SCLK": 78, "PAUS": 127,
+    "TLDE": 49, "BKSP": 22, "TAB": 23, "BKSL": 51, "CAPS": 66, "RTRN": 36, "LFSH": 50, "LSGT": 94,
+    "RTSH": 62, "LCTL": 37, "LWIN": 133, "LALT": 64, "SPCE": 65, "RALT": 108, "RWIN": 134,
+    "COMP": 135, "RCTL": 105, "INS": 118, "HOME": 110, "PGUP": 112, "DELE": 119, "END": 115,
+    "PGDN": 117, "UP": 111, "LEFT": 113, "DOWN": 116, "RGHT": 114, "NMLK": 77, "KPDV": 106,
+    "KPMU": 63, "KPSU": 82, "KP7": 79, "KP8": 80, "KP9": 81, "KPAD": 86, "KP4": 83, "KP5": 84,
+    "KP6": 85, "KP1": 87, "KP2": 88, "KP3": 89, "KPEN": 104, "KP0": 90, "KPDL": 91,
+}
+for i in range(1, 13):
+    CODES[f"AE{i:02d}"] = 9 + i
+for i in range(1, 13):
+    CODES[f"AD{i:02d}"] = 23 + i
+for i in range(1, 12):
+    CODES[f"AC{i:02d}"] = 37 + i
+for i in range(1, 11):
+    CODES[f"AB{i:02d}"] = 51 + i
+
+
+def row(y, x, keys):
+    """keys: list of (name, width) or (None, gap)."""
+    out = []
+    for name, width in keys:
+        if name:
+            out.append({"name": name, "x": x, "y": y, "w": width, "h": 1})
+        x += width
+    return out
+
+
+def main_block(iso, y0):
+    numbers = [("TLDE", 1)] + [(f"AE{i:02d}", 1) for i in range(1, 13)] + [("BKSP", 2)]
+    top = [("TAB", 1.5)] + [(f"AD{i:02d}", 1) for i in range(1, 13)]
+    top += [] if iso else [("BKSL", 1.5)]
+    home = [("CAPS", 1.75)] + [(f"AC{i:02d}", 1) for i in range(1, 12)]
+    home += [("BKSL", 1)] if iso else [("RTRN", 2.25)]
+    bottom = ([("LFSH", 1.25), ("LSGT", 1)] if iso else [("LFSH", 2.25)])
+    bottom += [(f"AB{i:02d}", 1) for i in range(1, 11)] + [("RTSH", 2.75)]
+    mods = [("LCTL", 1.25), ("LWIN", 1.25), ("LALT", 1.25), ("SPCE", 6.25),
+            ("RALT", 1.25), ("RWIN", 1.25), ("COMP", 1.25), ("RCTL", 1.25)]
+    keys = row(y0, 0, numbers) + row(y0 + 1, 0, top) + row(y0 + 2, 0, home)
+    keys += row(y0 + 3, 0, bottom) + row(y0 + 4, 0, mods)
+    if iso:
+        # The ISO Enter is drawn as one tall key over 2 rows.
+        keys.append({"name": "RTRN", "x": 13.75, "y": y0 + 1, "w": 1.25, "h": 2})
+    return keys
+
+
+def function_row():
+    keys = [("ESC", 1), (None, 1)] + [(f"FK{i:02d}", 1) for i in range(1, 5)] + [(None, 0.5)]
+    keys += [(f"FK{i:02d}", 1) for i in range(5, 9)] + [(None, 0.5)]
+    keys += [(f"FK{i:02d}", 1) for i in range(9, 13)] + [(None, 0.25), ("PRSC", 1), ("SCLK", 1), ("PAUS", 1)]
+    return row(0, 0, keys)
+
+
+def nav_block(y0):
+    keys = row(y0, 15.25, [("INS", 1), ("HOME", 1), ("PGUP", 1)])
+    keys += row(y0 + 1, 15.25, [("DELE", 1), ("END", 1), ("PGDN", 1)])
+    keys += row(y0 + 3, 16.25, [("UP", 1)])
+    keys += row(y0 + 4, 15.25, [("LEFT", 1), ("DOWN", 1), ("RGHT", 1)])
+    return keys
+
+
+def numpad(y0):
+    x = 18.5
+    keys = row(y0, x, [("NMLK", 1), ("KPDV", 1), ("KPMU", 1), ("KPSU", 1)])
+    keys += row(y0 + 1, x, [("KP7", 1), ("KP8", 1), ("KP9", 1)])
+    keys += row(y0 + 2, x, [("KP4", 1), ("KP5", 1), ("KP6", 1)])
+    keys += row(y0 + 3, x, [("KP1", 1), ("KP2", 1), ("KP3", 1)])
+    keys += row(y0 + 4, x, [("KP0", 2), ("KPDL", 1)])
+    keys.append({"name": "KPAD", "x": x + 3, "y": y0 + 1, "w": 1, "h": 2})
+    keys.append({"name": "KPEN", "x": x + 3, "y": y0 + 3, "w": 1, "h": 2})
+    return keys
+
+
+def build(size, iso):
+    if size == "60":
+        keys = main_block(iso, 0)
+    else:
+        keys = function_row() + main_block(iso, 1.25) + nav_block(1.25)
+        if size == "full":
+            keys += numpad(1.25)
+    for k in keys:
+        k["code"] = CODES[k["name"]]
+        k.update({"r": 0, "rx": 0, "ry": 0})
+    return keys
+
+
+def main():
+    out_dir = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), "..", "layouts")
+    names = {"full": "Full size", "tkl": "Tenkeyless", "60": "60%"}
+    for size in ("full", "tkl", "60"):
+        for iso in (False, True):
+            standard = "ISO" if iso else "ANSI"
+            layout_id = f"{standard.lower()}-{size}"
+            keys = build(size, iso)
+            layout = {"id": layout_id, "name": f"{names[size]} ({standard})", "kind": "standard",
+                      "keyCount": len(keys), "keys": keys}
+            with open(os.path.join(out_dir, layout_id + ".json"), "w", encoding="utf-8") as handle:
+                json.dump(layout, handle, indent=1)
+                handle.write("\n")
+            print(layout_id, len(keys))
+
+
+if __name__ == "__main__":
+    main()

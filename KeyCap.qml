@@ -17,6 +17,7 @@ Item {
   property color background: "black"
   property string fontFamily: ""
   property int previewMask: -1
+  property string modTint: ""
   property bool selected: false
   property bool faded: false
   property bool hovered: mouse.containsMouse
@@ -28,21 +29,24 @@ Item {
   readonly property var combos: info.combos || []
   readonly property bool previewing: previewMask >= 0
   readonly property bool previewHit: previewing && combos.indexOf(previewMask) >= 0
+  readonly property bool modLit: modTint.length > 0
   readonly property string primary: {
+    if (modLit) return modTint
     if (previewing) return previewHit ? (comboColors[previewMask] || "") : ""
     return combos.length ? (comboColors[combos[0]] || "") : ""
   }
   readonly property bool isKey: info.kind === "key"
-  readonly property bool isFree: !!info.free && !previewing
-  readonly property real dim: faded || (previewing && !previewHit) ? 0.22 : (info.dimmed ? 0.45 : 1)
+  readonly property bool isFree: !!info.free && !previewing && !modLit
+  readonly property bool lit: selected || modLit
+  readonly property real dim: modLit ? 1 : (faded || (previewing && !previewHit) ? 0.22 : (info.dimmed ? 0.45 : 1))
 
   x: (geom.x - originX) * unit + gap / 2
   y: (geom.y - originY) * unit + gap / 2
   width: geom.w * unit - gap
   height: geom.h * unit - gap
-  z: selected ? 2 : (hovered ? 1 : 0)
+  z: lit ? 2 : (hovered ? 1 : 0)
   opacity: dim
-  scale: selected ? 1.08 : 1
+  scale: lit ? 1.08 : 1
 
   transform: Rotation {
     origin.x: (cap.geom.rx - cap.geom.x) * cap.unit - cap.gap / 2
@@ -61,7 +65,7 @@ Item {
     color: "transparent"
     border.width: Math.max(2, cap.gap * 0.6)
     border.color: Util.alpha(cap.primary || cap.foreground, 0.35)
-    visible: cap.selected
+    visible: cap.lit
   }
 
   Rectangle {
@@ -69,12 +73,12 @@ Item {
     anchors.fill: parent
     radius: Math.max(4, cap.unit * 0.14)
     color: {
-      if (cap.primary) return Util.alpha(cap.primary, cap.selected ? 0.34 : 0.18)
+      if (cap.primary) return Util.alpha(cap.primary, cap.lit ? 0.34 : 0.18)
       if (cap.isFree) return "transparent"
       return Util.alpha(cap.foreground, cap.hovered ? 0.09 : 0.045)
     }
-    border.width: cap.isFree ? 0 : (cap.selected ? 2 : 1)
-    border.color: cap.primary ? Util.alpha(cap.primary, cap.selected ? 1 : 0.75)
+    border.width: cap.isFree ? 0 : (cap.lit ? 2 : 1)
+    border.color: cap.primary ? Util.alpha(cap.primary, cap.lit ? 1 : 0.75)
                               : Util.alpha(cap.foreground, cap.hovered ? 0.35 : 0.14)
     Behavior on color { ColorAnimation { duration: Style.duration(110) } }
     Behavior on border.color { ColorAnimation { duration: Style.duration(110) } }
@@ -115,7 +119,7 @@ Item {
     font.family: cap.fontFamily
     font.pixelSize: cap.isKey ? (text.length > 3 ? cap.unit * 0.2 : cap.unit * 0.28)
                               : cap.unit * (text.length > 6 ? 0.15 : 0.18)
-    font.bold: cap.isKey && !!cap.primary
+    font.bold: (cap.isKey && !!cap.primary) || cap.modLit
     font.italic: !cap.isKey && cap.info.kind !== "none"
     fontSizeMode: cap.isKey ? Text.HorizontalFit : Text.FixedSize
     minimumPixelSize: Math.max(7, cap.unit * 0.12)
