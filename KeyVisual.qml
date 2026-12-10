@@ -883,8 +883,10 @@ Item {
 
   Process {
     id: stockProc
-    // jis.lua only applies to Japanese keyboards.
-    command: ["sh", "-c", "for f in /usr/share/omarchy/default/hypr/bindings/*.lua; do [ \"${f##*/}\" = jis.lua ] || cat \"$f\"; done"]
+    // jis.lua only applies to Japanese keyboards. Web app binds live in
+    // the file for this machine's region, as in Omarchy's o.region().
+    command: ["sh", "-c", 'd=/usr/share/omarchy/default/hypr/bindings; for f in "$d"/*.lua; do [ "${f##*/}" = jis.lua ] || cat "$f"; done; '
+                        + 'r=$(head -n1 "${OMARCHY_REGION_FILE:-/etc/omarchy/region}" 2>/dev/null); cat "$d/regions/${r:-global}.lua" 2>/dev/null; true']
     stdout: StdioCollector { waitForEnd: true; onStreamFinished: root.stockBinds = Model.parseStockBinds(text) }
   }
 
