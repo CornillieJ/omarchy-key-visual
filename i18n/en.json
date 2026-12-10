@@ -77,5 +77,10 @@
   "tryBinds": "Try binds",
   "tryTooltip": "Hands the keyboard back so your binds really run. Key Visual waits small in a corner until you press SUPER+H. Also: tap a twice.",
   "asideHint": "Binds are live. SUPER+H brings Key Visual back",
-  "hintAside": "try binds"
+  "hintAside": "try binds",
+  "legendFree": "free",
+  "keyCount": {
+    "one": "%1 key",
+    "other": "%1 keys"
+  }
 }

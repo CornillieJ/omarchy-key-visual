@@ -157,6 +157,9 @@ Item {
   function close() {
     if (!root.opened) return
     root.opened = false
+    root.mode = ""
+    root.choosingLayout = false
+    trainerTimer.stop()
     root.aside = false
     root.setAsideMark(false)
     Quickshell.execDetached([root.helper, "leave"])
@@ -373,7 +376,7 @@ Item {
       .filter(function(b) { return !filter || b.mods === filter })
       .sort(function(a, b) { return Model.comboRank(a.mods) - Model.comboRank(b.mods) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0) })
     if (unreachable.length) {
-      rows.push({ type: "header", text: strings.t("notOnKeyboard") + "  ·  " + unreachable.length })
+      rows.push({ type: "header", text: strings.t("notOnKeyboard") + "  ·  " + Commons.I18n.formatNumber(unreachable.length) })
       unreachable.forEach(function(b) {
         rows.push({ type: "bind", bind: b, key: b.key, code: b.code, mods: b.mods, position: -1, combo: Model.comboLabel(b.mods, b.key), description: b.description })
       })
@@ -398,7 +401,7 @@ Item {
     var sel = root.selection
     var position = sel.positions.length ? sel.positions[0] : -1
     var list = Model.bindsForKey(root.bindIndex, sel.target, sel.target.mods || 0).slice().sort(function(a, b) { return Model.comboRank(a.mods) - Model.comboRank(b.mods) })
-    var rows = [{ type: "header", text: strings.t("allOnKey").arg(sel.label) + "  ·  " + list.length }]
+    var rows = [{ type: "header", text: strings.t("allOnKey").arg(sel.label) + "  ·  " + Commons.I18n.formatNumber(list.length) }]
     list.forEach(function(b) {
       var parts = root.comboParts(b, sel.target)
       rows.push({ type: "bind", bind: b, key: sel.target.key, code: sel.target.code, mods: b.mods, position: position, combo: parts.combo, alias: parts.alias, description: b.description })
@@ -540,7 +543,7 @@ Item {
     root.mode = "unmapped"
     root.selection = null
     var list = Model.unmappedStock(root.stockBinds, root.binds)
-    var rows = [{ type: "header", text: strings.t("unmappedHeader").arg(list.length) },
+    var rows = [{ type: "header", text: strings.t("unmappedHeader").arg(Commons.I18n.formatNumber(list.length)) },
                 { type: "empty", text: strings.t("unmappedHint") }]
     list.forEach(function(u) {
       var b = u.bind
@@ -644,7 +647,7 @@ Item {
 
   function refreshSearch() {
     var hits = Model.searchBinds(root.binds, root.searchText)
-    var rows = [{ type: "header", text: strings.t("searchHeader").arg(hits.length) }]
+    var rows = [{ type: "header", text: strings.t("searchHeader").arg(Commons.I18n.formatNumber(hits.length)) }]
     hits.forEach(function(b) {
       var found = root.keymap ? Model.locateKey(root.keymap, root.visibleLayers, root.layerIndex, b.key, b.code, b.mods) : null
       var parts = root.comboParts(b, found ? found.info : null)
@@ -1139,6 +1142,17 @@ Item {
           }
 
           Row {
+            id: headerButtons
+            // Icons only when the labels would run into the layer tabs.
+            readonly property bool compact: header.width - layerTabs.x - layerTabs.width - Style.spacing.huge * 2 < fullWidth
+            readonly property real fullWidth: {
+              var w = 0, n = 0
+              for (var i = 0; i < children.length; i++) {
+                var c = children[i]
+                if (c.visible && c.fullWidth !== undefined) { w += c.fullWidth; n++ }
+              }
+              return w + Math.max(0, n - 1) * spacing
+            }
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             spacing: Style.spacing.sm
@@ -1153,6 +1167,7 @@ Item {
               }
             }
             Pill {
+                compact: headerButtons.compact
               visible: root.board && root.board.kind === "file"
               icon: "󰑓"
               text: ""
@@ -1160,6 +1175,7 @@ Item {
               onClicked: root.reloadCustom()
             }
             Pill {
+                compact: headerButtons.compact
               icon: "󰐊"
               text: strings.t("tryBinds")
               subtle: true
@@ -1167,6 +1183,7 @@ Item {
               onClicked: root.stepAside()
             }
             Pill {
+                compact: headerButtons.compact
               icon: "󰑴"
               text: strings.t("trainer")
               subtle: true
@@ -1175,6 +1192,7 @@ Item {
               onClicked: root.mode === "trainer" ? root.stopMode(false) : root.startTrainer()
             }
             Pill {
+                compact: headerButtons.compact
               icon: "󰌐"
               text: strings.t("unmapped")
               subtle: true
@@ -1183,6 +1201,7 @@ Item {
               onClicked: root.mode === "unmapped" ? root.stopMode(false) : root.startUnmapped()
             }
             Pill {
+                compact: headerButtons.compact
               visible: !!root.keymap && !root.keymap.standard
               icon: root.showBothTwins ? "󰘽" : "󰥔"
               text: strings.t("keyDecision").arg(root.showBothTwins ? strings.t("twinBoth") : strings.t("twinTiming"))
@@ -1191,6 +1210,7 @@ Item {
               onClicked: root.setTwinMode(root.showBothTwins ? "guess" : "both")
             }
             Pill {
+                compact: headerButtons.compact
               text: strings.t("otherKeyboard")
               icon: "󰌓"
               subtle: true
@@ -1292,7 +1312,7 @@ Item {
               }
               Text {
                 textFormat: Text.PlainText
-                text: "free"
+                text: strings.t("legendFree")
                 color: root.foreground
                 opacity: 0.6
                 font.family: root.fontFamily
@@ -1377,7 +1397,7 @@ Item {
               Text {
                 textFormat: Text.PlainText
                 width: parent.width
-                text: strings.t("trainerScore").arg(root.trainerScore).arg(Math.max(0, root.trainerAsked - (root.trainerState === "right" || root.trainerState === "shown" ? 0 : 1)))
+                text: strings.t("trainerScore").arg(Commons.I18n.formatNumber(root.trainerScore)).arg(Commons.I18n.formatNumber(Math.max(0, root.trainerAsked - (root.trainerState === "right" || root.trainerState === "shown" ? 0 : 1))))
                 color: detail.tint
                 font.family: root.fontFamily
                 font.pixelSize: Style.font.caption
@@ -1540,11 +1560,13 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 width: Math.max(1, Style.space(2)); height: Style.font.body * 1.2
                 color: root.accent
+                // A caret blinks at a constant rate; with animations off it
+                // just stays on.
                 SequentialAnimation on opacity {
-                  running: root.searching
+                  running: root.searching && Style.duration(530) > 0
                   loops: Animation.Infinite
-                  NumberAnimation { from: 1; to: 0; duration: 530; easing.type: Easing.InOutQuad }
-                  NumberAnimation { from: 0; to: 1; duration: 530; easing.type: Easing.InOutQuad }
+                  NumberAnimation { from: 1; to: 0; duration: Style.duration(530); easing.type: Easing.Linear }
+                  NumberAnimation { from: 0; to: 1; duration: Style.duration(530); easing.type: Easing.Linear }
                 }
               }
             }
@@ -1832,7 +1854,7 @@ Item {
                     Text {
                       textFormat: Text.PlainText
                       anchors { right: parent.right; verticalCenter: parent.verticalCenter; rightMargin: Style.spacing.xxl }
-                      text: typeEntry.info.keyCount ? typeEntry.info.keyCount + " keys" : ""
+                      text: typeEntry.info.keyCount ? strings.tn("keyCount", typeEntry.info.keyCount).arg(Commons.I18n.formatNumber(typeEntry.info.keyCount)) : ""
                       color: root.foreground
                       opacity: 0.5
                       font.family: root.fontFamily
@@ -1870,7 +1892,7 @@ Item {
                 Text {
                   textFormat: Text.PlainText
                   anchors { right: parent.right; verticalCenter: parent.verticalCenter; rightMargin: Style.spacing.xxl }
-                  text: root.xkbMatches.length
+                  text: Commons.I18n.formatNumber(root.xkbMatches.length)
                   color: root.foreground
                   opacity: 0.45
                   font.family: root.fontFamily
@@ -1991,6 +2013,10 @@ Item {
     property string tooltip: ""
     property bool active: false
     property bool subtle: false
+    property bool compact: false
+    readonly property string tipText: tooltip || (compact ? text : "")
+    readonly property real fullWidth: (icon ? iconLabel.implicitWidth : 0) + (icon && text ? pillRow.spacing : 0)
+                                      + (text ? textLabel.implicitWidth : 0) + Style.spacing.controlPaddingX * 2
     signal clicked()
     height: Style.spacing.controlHeight
     width: pillRow.implicitWidth + Style.spacing.controlPaddingX * 2
@@ -2004,6 +2030,7 @@ Item {
       anchors.centerIn: parent
       spacing: Style.spacing.md
       Text {
+        id: iconLabel
         textFormat: Text.PlainText
         visible: pill.icon.length > 0
         anchors.verticalCenter: parent.verticalCenter
@@ -2014,8 +2041,9 @@ Item {
         font.pixelSize: Style.font.subtitle
       }
       Text {
+        id: textLabel
         textFormat: Text.PlainText
-        visible: pill.text.length > 0
+        visible: pill.text.length > 0 && (!pill.compact || !pill.icon)
         anchors.verticalCenter: parent.verticalCenter
         text: pill.text
         color: pill.active ? root.accent : root.foreground
@@ -2031,7 +2059,7 @@ Item {
       hoverEnabled: true
       cursorShape: Qt.PointingHandCursor
       onClicked: pill.clicked()
-      onContainsMouseChanged: if (containsMouse && pill.tooltip) tipTimer.restart(); else { tipTimer.stop(); pill.tipShown = false }
+      onContainsMouseChanged: if (containsMouse && pill.tipText) tipTimer.restart(); else { tipTimer.stop(); pill.tipShown = false }
     }
     property bool tipShown: false
     Timer { id: tipTimer; interval: 450; onTriggered: pill.tipShown = true }
@@ -2050,7 +2078,7 @@ Item {
         anchors.centerIn: parent
         width: Math.min(implicitWidth, Style.space(340))
         wrapMode: Text.Wrap
-        text: pill.tooltip
+        text: pill.compact && pill.tooltip ? pill.text + ": " + pill.tooltip : pill.tipText
         color: root.foreground
         font.family: root.fontFamily
         font.pixelSize: Style.font.bodySmall
