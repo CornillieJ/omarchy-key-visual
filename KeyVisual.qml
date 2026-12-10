@@ -49,6 +49,9 @@ Item {
   property var modDownAt: ({})
   // "" | "search" | "unmapped" | "trainer"
   property string mode: ""
+  // Stepped aside: the keyboard goes back to the desktop so binds really
+  // run, and the window waits small in a corner until SUPER+H.
+  property bool aside: false
   readonly property bool searching: mode === "search"
   readonly property bool listMode: mode === "search" || mode === "unmapped"
   property var stockBinds: []
@@ -125,12 +128,17 @@ Item {
   // ------------------------------------------------------------ lifecycle
 
   function open(payloadJson) {
+    var payload = {}
+    try { payload = JSON.parse(payloadJson || "{}") || {} } catch (e) {}
+    if (payload.comeBack && root.opened && root.aside) { root.comeBack(); return }
+    root.setAsideMark(false)
     root.opened = true
     root.heldMods = 0
     root.selection = null
     root.hoverPosition = -1
     root.choosingLayout = false
     root.mode = ""
+    root.aside = false
     root.modDownAt = ({})
     root.modHighlight = ({})
     Quickshell.execDetached([root.helper, "enter"])
@@ -148,6 +156,8 @@ Item {
   function close() {
     if (!root.opened) return
     root.opened = false
+    root.aside = false
+    root.setAsideMark(false)
     Quickshell.execDetached([root.helper, "leave"])
   }
 
@@ -157,14 +167,41 @@ Item {
   }
 
   function toggle() {
-    if (root.opened) root.dismiss()
+    if (root.opened && root.aside) root.comeBack()
+    else if (root.opened) root.dismiss()
     else root.open("{}")
+  }
+
+  function setAsideMark(on) {
+    var mark = (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/key-visual-aside"
+    Quickshell.execDetached(on ? ["touch", mark] : ["rm", "-f", mark])
+  }
+
+  function stepAside() {
+    if (!root.opened || root.aside) return
+    root.aside = true
+    root.setAsideMark(true)
+    root.choosingLayout = false
+    root.heldMods = 0
+    root.modDownAt = ({})
+    Quickshell.execDetached([root.helper, "leave"])
+  }
+
+  function comeBack() {
+    if (!root.aside) return
+    root.aside = false
+    root.setAsideMark(false)
+    root.heldMods = 0
+    root.modDownAt = ({})
+    bindsProc.running = true
+    Quickshell.execDetached(root.escapeInside ? [root.helper, "enter", "inner"] : [root.helper, "enter"])
+    Qt.callLater(function() { keyCatcher.forceActiveFocus() })
   }
 
   // While searching or picking a keyboard, Esc belongs to the window, so
   // Hyprland switches to the mode where only SUPER+Q closes.
   readonly property bool escapeInside: root.mode !== "" || root.choosingLayout
-  onEscapeInsideChanged: if (root.opened) Quickshell.execDetached(root.escapeInside ? [root.helper, "enter", "inner"] : [root.helper, "enter"])
+  onEscapeInsideChanged: if (root.opened && !root.aside) Quickshell.execDetached(root.escapeInside ? [root.helper, "enter", "inner"] : [root.helper, "enter"])
 
   Component.onDestruction: if (root.opened) Quickshell.execDetached([root.helper, "leave"])
 
@@ -704,15 +741,16 @@ Item {
     if (root.listMode) { root.listKey(event, mods); return }
     if (root.mode === "trainer") { root.trainerKey(event, mods); return }
     if (event.key === Qt.Key_Escape && !mods) { root.dismiss(); return }
-    // Tapping /, t or u twice quickly opens search, the trainer or the not
-    // mapped list. The first tap is still an ordinary lookup.
+    // Tapping /, t, u or a twice quickly opens search, the trainer, the not
+    // mapped list or steps aside. The first tap is still an ordinary lookup.
     var tap = event.text
-    if ((tap === "/" || tap === "t" || tap === "u") && !event.isAutoRepeat && !(mods & (Model.MOD_CTRL | Model.MOD_ALT | Model.MOD_SUPER))) {
+    if ((tap === "/" || tap === "t" || tap === "u" || tap === "a") && !event.isAutoRepeat && !(mods & (Model.MOD_CTRL | Model.MOD_ALT | Model.MOD_SUPER))) {
       var now = Date.now()
       if (tap === root.lastTapText && now - root.lastSlashAt < 450) {
         root.lastTapText = ""
         if (tap === "/") root.startSearch()
         else if (tap === "t") root.startTrainer()
+        else if (tap === "a") root.stepAside()
         else root.startUnmapped()
         return
       }
@@ -963,11 +1001,30 @@ Item {
     color: "transparent"
     WlrLayershell.namespace: "omarchy-key-visual"
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+    WlrLayershell.keyboardFocus: root.aside ? WlrKeyboardFocus.None : WlrKeyboardFocus.Exclusive
     exclusionMode: ExclusionMode.Ignore
+    // Aside, only the corner card takes clicks; the rest reaches the desktop.
+    mask: Region { item: root.aside ? asideArea : null }
 
-    Rectangle { anchors.fill: parent; color: root.scrim }
-    MouseArea { anchors.fill: parent; onClicked: root.dismiss() }
+    Rectangle {
+      anchors.fill: parent
+      color: root.scrim
+      opacity: root.aside ? 0 : 1
+      Behavior on opacity { NumberAnimation { duration: Style.duration(160); easing.type: Easing.OutCubic } }
+    }
+    MouseArea { anchors.fill: parent; enabled: !root.aside; onClicked: root.dismiss() }
+
+    // Where the card sits while stepped aside: the card scaled down in the
+    // bottom right corner, with the hint above it.
+    readonly property real asideScale: 0.4
+    Item {
+      id: asideArea
+      readonly property real margin: Style.gapsOut * 3
+      width: card.width * panel.asideScale
+      height: card.height * panel.asideScale + asideHint.height + Style.spacing.md
+      x: panel.width - width - margin
+      y: panel.height - height - margin
+    }
 
     BorderSurface {
       id: card
@@ -979,6 +1036,24 @@ Item {
       height: Math.min(panel.height - Style.gapsOut * 8, Math.max(Style.space(520), wantHeight))
       anchors.centerIn: parent
       radius: root.cornerRadius
+      transform: [
+        Scale {
+          origin.x: card.width / 2
+          origin.y: card.height / 2
+          xScale: cardMotion.scale
+          yScale: cardMotion.scale
+        },
+        Translate { x: cardMotion.dx; y: cardMotion.dy }
+      ]
+      QtObject {
+        id: cardMotion
+        property real scale: root.aside ? panel.asideScale : 1
+        property real dx: root.aside ? asideArea.x + asideArea.width / 2 - panel.width / 2 : 0
+        property real dy: root.aside ? asideArea.y + asideArea.height - card.height * panel.asideScale / 2 - panel.height / 2 : 0
+        Behavior on scale { NumberAnimation { duration: Style.duration(220); easing.type: Easing.OutCubic } }
+        Behavior on dx { NumberAnimation { duration: Style.duration(220); easing.type: Easing.OutCubic } }
+        Behavior on dy { NumberAnimation { duration: Style.duration(220); easing.type: Easing.OutCubic } }
+      }
       color: root.background
       borderSpec: root.borderSpec
       padding: root.pad
@@ -1075,6 +1150,13 @@ Item {
               text: ""
               tooltip: strings.t("reload")
               onClicked: root.reloadCustom()
+            }
+            Pill {
+              icon: "󰐊"
+              text: strings.t("tryBinds")
+              subtle: true
+              tooltip: strings.t("tryTooltip")
+              onClicked: root.stepAside()
             }
             Pill {
               icon: "󰑴"
@@ -1600,6 +1682,7 @@ Item {
               { k: "/ /", t: strings.t("hintSearch") },
               { k: "t t", t: strings.t("hintTrainer") },
               { k: "u u", t: strings.t("hintUnmapped") },
+              { k: "a a", t: strings.t("hintAside") },
               { k: "⌨", t: strings.t("hintPress") },
               { k: "Esc", t: strings.t("hintClose") }
             ]
@@ -1842,6 +1925,54 @@ Item {
         }
       }
     }
+
+    // Clicking the small card comes back too.
+    MouseArea {
+      x: asideArea.x
+      y: asideArea.y + asideHint.height + Style.spacing.md
+      width: asideArea.width
+      height: asideArea.height - asideHint.height - Style.spacing.md
+      visible: root.aside
+      cursorShape: Qt.PointingHandCursor
+      onClicked: root.comeBack()
+    }
+
+    Rectangle {
+      id: asideHint
+      x: asideArea.x + asideArea.width - width
+      y: asideArea.y
+      width: hintRow.implicitWidth + Style.spacing.xxl * 2
+      height: hintRow.implicitHeight + Style.spacing.lg * 2
+      radius: height / 2
+      color: root.background
+      border.width: 1
+      border.color: Util.alpha(root.accent, 0.7)
+      opacity: root.aside ? 1 : 0
+      visible: opacity > 0
+      Behavior on opacity { NumberAnimation { duration: Style.duration(160) } }
+      Row {
+        id: hintRow
+        anchors.centerIn: parent
+        spacing: Style.spacing.md
+        Text {
+          textFormat: Text.PlainText
+          anchors.verticalCenter: parent.verticalCenter
+          text: "󰐊"
+          color: root.accent
+          font.family: root.fontFamily
+          font.pixelSize: Style.font.subtitle
+        }
+        Text {
+          textFormat: Text.PlainText
+          anchors.verticalCenter: parent.verticalCenter
+          text: strings.t("asideHint")
+          color: root.foreground
+          font.family: root.fontFamily
+          font.pixelSize: Style.font.body
+        }
+      }
+    }
+
   }
 
   // Small rounded toggle used for layers, boards and actions.

@@ -9,12 +9,16 @@ INNER_SUBMAP="key-visual-inner"
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/key-visual"
 STATE_FILE="$STATE_DIR/state.json"
 CUSTOM_COPY="$STATE_DIR/custom.keymap"
+# Present while the window has stepped aside, so SUPER+H brings it back
+# instead of closing it.
+ASIDE_MARK="${XDG_RUNTIME_DIR:-/tmp}/key-visual-aside"
 
 usage() {
   cat <<EOF
 Usage: key-visual <command>
 
-  open                  Reset the Hyprland mode, then toggle the window (menu entry)
+  open                  Reset the Hyprland mode, then toggle the window (menu entry).
+                        When the window has stepped aside, bring it back instead
   enter [inner]         Switch Hyprland into the key-visual mode (only Esc and SUPER+Q act).
                         With inner, only SUPER+Q acts, so Esc reaches the window
                         to end a search or close the keyboard picker
@@ -88,7 +92,15 @@ reopen() {
 }
 
 case "${1:-}" in
-  open) leave; omarchy-shell shell toggle "$PLUGIN_ID" >/dev/null ;;
+  open)
+    leave
+    if [[ -e "$ASIDE_MARK" ]]; then
+      rm -f -- "$ASIDE_MARK"
+      omarchy-shell shell summon "$PLUGIN_ID" '{"comeBack":true}' >/dev/null
+    else
+      omarchy-shell shell toggle "$PLUGIN_ID" >/dev/null
+    fi
+    ;;
   enter) shift; enter "$@" ;;
   leave) leave ;;
   keymap) git -C "${2/#\~/$HOME}" show "$3:$4" ;;

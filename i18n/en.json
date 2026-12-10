@@ -73,5 +73,9 @@
   "hintBack": "back",
   "hintAnswer": "answer",
   "hintShowNext": "show / next",
-  "hintEndTrainer": "end trainer"
+  "hintEndTrainer": "end trainer",
+  "tryBinds": "Try binds",
+  "tryTooltip": "Hands the keyboard back so your binds really run. Key Visual waits small in a corner until you press SUPER+H. Also: tap a twice.",
+  "asideHint": "Binds are live. SUPER+H brings Key Visual back",
+  "hintAside": "try binds"
 }
