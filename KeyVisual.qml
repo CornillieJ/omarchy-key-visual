@@ -64,6 +64,7 @@ Item {
   property int trainerAsked: 0
   property var trainerHistory: []
   property string lastTapText: ""
+  property var beforeTap: null
   property real lastSlashAt: 0
   property string searchText: ""
   property int listCursor: -1
@@ -457,7 +458,6 @@ Item {
       var at = root.modDownAt[bit]
       if (at === undefined) unknown |= bit
       else if (now - at < root.implicitWindowMs) implicit |= bit
-      if (at !== undefined) console.debug("key-visual: modifier", bit, "went down", now - at, "ms before", key)
     })
     var res = Model.resolvePress(root.keymap, root.visibleLayers, root.layerIndex, key, code, mods, implicit | unknown, unknown !== 0, root.showBothTwins)
     root.show(key, mods, code, res ? res.found : null, res ? res.twin : null)
@@ -748,6 +748,13 @@ Item {
       var now = Date.now()
       if (tap === root.lastTapText && now - root.lastSlashAt < 450) {
         root.lastTapText = ""
+        // The first tap looked up its own key; put back what was shown.
+        if (root.beforeTap) {
+          if (root.beforeTap.layer >= 0 && root.beforeTap.layer !== root.layerIndex) root.layerIndex = root.beforeTap.layer
+          root.selection = root.beforeTap.selection
+          root.rebuildList()
+          root.updateModHighlight()
+        }
         if (tap === "/") root.startSearch()
         else if (tap === "t") root.startTrainer()
         else if (tap === "a") root.stepAside()
@@ -756,6 +763,7 @@ Item {
       }
       root.lastTapText = tap
       root.lastSlashAt = now
+      root.beforeTap = { selection: root.selection, layer: root.layerIndex }
     }
     if ((event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) && (mods & Model.MOD_CTRL)) {
       root.cycleBoard(event.key === Qt.Key_Backtab || (mods & Model.MOD_SHIFT) ? -1 : 1)
