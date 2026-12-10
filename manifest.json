@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "jeffrey.key-visual",
+  "name": "Key Visual",
+  "version": "1.0.0",
+  "author": "Jeffrey Cornillie",
+  "description": "See your Hyprland keybinds on a picture of your ZMK keyboard, layer by layer: free keys, every modifier combo in its own colour, and press any combo to find what it does",
+  "kinds": [
+    "overlay"
+  ],
+  "keepLoaded": true,
+  "entryPoints": {
+    "overlay": "KeyVisual.qml"
+  }
+}

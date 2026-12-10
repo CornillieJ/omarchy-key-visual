@@ -1,0 +1,1100 @@
+import Quickshell
+import Quickshell.Io
+import Quickshell.Wayland
+import QtQuick
+import qs.Commons
+import qs.Commons as Commons
+import qs.Ui
+import "Model.js" as Model
+
+Item {
+  id: root
+
+  property var shell: null
+  property var manifest: null
+  readonly property string homePath: Quickshell.env("HOME")
+  readonly property string pluginDir: (manifest && manifest.__sourceDir) || (homePath + "/.config/omarchy/plugins/jeffrey.key-visual")
+  readonly property string pluginId: (manifest && manifest.id) || "jeffrey.key-visual"
+  readonly property string helper: pluginDir + "/bin/key-visual"
+  readonly property string configPath: (Quickshell.env("XDG_CONFIG_HOME") || homePath + "/.config") + "/omarchy/key-visual.json"
+  readonly property string stateDir: (Quickshell.env("XDG_STATE_HOME") || homePath + "/.local/state") + "/key-visual"
+  readonly property string themePath: homePath + "/.local/state/omarchy/current/theme/colors.toml"
+
+  property bool opened: false
+
+  // ------------------------------------------------------------ loaded data
+  property var settings: ({})
+  property var savedState: ({})
+  property string hostname: ""
+  property var themeColors: ({})
+  property var layouts: ({})
+  property var layoutIds: []
+  property var binds: []
+  property var bindIndex: ({})
+  property var keymapCache: ({})
+
+  // ---------------------------------------------------------- view state
+  property string boardId: ""
+  property var keymap: null
+  property string loadError: ""
+  property bool loading: false
+  property var visibleLayers: []
+  property int baseLayer: 0
+  property int layerIndex: 0
+  property var keys: []
+  property var listRows: []
+  property var comboColors: ({})
+  property var allCombos: []
+  property int heldMods: 0
+  property var selection: null
+  property int hoverPosition: -1
+  property bool choosingLayout: false
+  property int layoutCursor: 0
+
+  readonly property var boards: {
+    var out = []
+    var list = settings.boards || []
+    for (var i = 0; i < list.length; i++) {
+      var b = list[i]
+      if (b && b.name && b.branch) out.push({ id: "board:" + b.name, name: b.name, kind: "git", branch: b.branch, layout: b.layout || "corne-6col", hosts: b.hosts || [] })
+    }
+    var custom = savedState.custom
+    if (custom && custom.layout) out.push({ id: "custom", name: custom.name || "custom", kind: "file", layout: custom.layout, source: custom.source || "" })
+    return out
+  }
+  readonly property var board: {
+    for (var i = 0; i < boards.length; i++) if (boards[i].id === boardId) return boards[i]
+    return null
+  }
+  readonly property var layout: board ? (layouts[board.layout] || null) : null
+  readonly property var bounds: layout ? Model.layoutBounds(layout.keys) : ({ x: 0, y: 0, width: 1, height: 1 })
+  readonly property string keyCountError: {
+    if (!keymap || !layout) return ""
+    var count = keymap.layers[0].bindings.length
+    if (count === layout.keyCount) return ""
+    return strings.t("keyCountMismatch").arg(count).arg(layout.name).arg(layout.keyCount)
+  }
+  readonly property bool ready: !!keymap && !!layout && !keyCountError && !loadError
+
+  // ------------------------------------------------------------- styling
+  readonly property color background: Color.menu.background
+  readonly property color foreground: Color.menu.text
+  readonly property color border: Color.menu.border
+  readonly property var borderSpec: Border.surfaceSpec("menu", "border", border, Math.max(1, Style.space(2)))
+  readonly property color scrim: Color.menu.scrim
+  readonly property color accent: Color.accent
+  readonly property string fontFamily: Style.font.menuFamily
+  readonly property int cornerRadius: Style.cornerRadius
+  readonly property int pad: Style.spacing.panelPadding
+
+  Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
+
+  // ------------------------------------------------------------ lifecycle
+
+  function open(payloadJson) {
+    root.opened = true
+    root.heldMods = 0
+    root.selection = null
+    root.hoverPosition = -1
+    root.choosingLayout = false
+    Quickshell.execDetached([root.helper, "enter"])
+    settingsFile.reload()
+    stateFile.reload()
+    themeFile.reload()
+    bindsProc.running = true
+    if (!root.layoutIds.length) layoutsProc.running = true
+    root.pickBoard()
+    Qt.callLater(function() { keyCatcher.forceActiveFocus() })
+  }
+
+  function close() {
+    if (!root.opened) return
+    root.opened = false
+    Quickshell.execDetached([root.helper, "leave"])
+  }
+
+  function dismiss() {
+    root.close()
+    if (root.shell && typeof root.shell.hide === "function") root.shell.hide(root.pluginId)
+  }
+
+  function toggle() {
+    if (root.opened) root.dismiss()
+    else root.open("{}")
+  }
+
+  Component.onDestruction: if (root.opened) Quickshell.execDetached([root.helper, "leave"])
+
+  // --------------------------------------------------------------- boards
+
+  function defaultBoardId() {
+    var host = root.hostname
+    for (var i = 0; i < boards.length; i++) if (boards[i].hosts && boards[i].hosts.indexOf(host) >= 0) return boards[i].id
+    var last = savedState.board
+    if (last === "custom") return "custom"
+    for (var j = 0; j < boards.length; j++) if (boards[j].id === "board:" + last) return boards[j].id
+    return boards.length ? boards[0].id : ""
+  }
+
+  // The last board picked by hand wins over the hostname default, but only
+  // for this session of the shell, so a new day starts on the local board.
+  property string manualBoardId: ""
+
+  function pickBoard() {
+    var want = root.manualBoardId
+    if (want && !boards.some(function(b) { return b.id === want })) want = ""
+    if (savedState.board === "custom" && savedState.pickedAt && savedState.pickedAt > root.lastSeenPick) {
+      want = "custom"
+      root.lastSeenPick = savedState.pickedAt
+    }
+    root.selectBoard(want || root.defaultBoardId())
+  }
+  property real lastSeenPick: 0
+
+  function selectBoard(id) {
+    if (root.boardId !== id) {
+      root.boardId = id
+      root.layerIndex = -1
+    }
+    root.selection = null
+    root.loadKeymap(true)
+  }
+
+  function cycleBoard(delta) {
+    if (!boards.length) return
+    var i = 0
+    for (var k = 0; k < boards.length; k++) if (boards[k].id === root.boardId) i = k
+    var next = boards[(i + delta + boards.length) % boards.length].id
+    root.manualBoardId = next
+    root.selectBoard(next)
+    root.saveState({ board: next === "custom" ? "custom" : next.replace(/^board:/, "") })
+  }
+
+  function saveState(patch) {
+    var next = {}
+    for (var k in savedState) next[k] = savedState[k]
+    for (var p in patch) next[p] = patch[p]
+    root.savedState = next
+    Quickshell.execDetached(["sh", "-c", 'mkdir -p "$1" && printf "%s" "$2" > "$1/state.json"', "sh", root.stateDir, JSON.stringify(next)])
+  }
+
+  // -------------------------------------------------------------- keymaps
+
+  function expandHome(p) { return String(p || "").replace(/^~(?=\/|$)/, root.homePath) }
+
+  function loadKeymap(withFetch) {
+    var b = root.board
+    root.loadError = ""
+    if (!b) { root.keymap = null; root.rebuild(); return }
+    var cached = root.keymapCache[b.id]
+    if (cached) root.applyKeymapText(cached)
+    else { root.keymap = null; root.loading = true }
+
+    keymapProc.boardId = b.id
+    if (b.kind === "git") {
+      keymapProc.command = [root.helper, "keymap", root.expandHome(settings.repo), (settings.remote || "origin") + "/" + b.branch, settings.keymapPath || "config/corne.keymap"]
+    } else {
+      keymapProc.command = ["cat", root.stateDir + "/custom.keymap"]
+    }
+    keymapProc.running = false
+    keymapProc.running = true
+
+    if (withFetch && b.kind === "git" && settings.repo && !fetchProc.running) {
+      fetchProc.boardId = b.id
+      fetchProc.command = [root.helper, "fetch", root.expandHome(settings.repo), settings.remote || "origin"]
+      fetchProc.running = true
+    }
+  }
+
+  function keymapRead(id, exitCode, text, errorText) {
+    if (id !== root.boardId) return
+    root.loading = false
+    if (exitCode !== 0) {
+      if (!root.keymapCache[id]) root.loadError = strings.t("readFailed").arg(String(errorText || "").trim() || ("exit " + exitCode))
+      return
+    }
+    if (text === root.keymapCache[id] && root.keymap) return
+    var cache = {}
+    for (var k in root.keymapCache) cache[k] = root.keymapCache[k]
+    cache[id] = text
+    root.keymapCache = cache
+    root.applyKeymapText(text)
+  }
+
+  function applyKeymapText(text) {
+    var parsed = Model.parseKeymap(text)
+    if (parsed.error) { root.keymap = null; root.loadError = parsed.error; root.rebuild(); return }
+    root.loadError = ""
+    root.keymap = parsed
+    root.visibleLayers = Model.visibleLayerIndexes(parsed.layers, settings.hiddenLayers || [])
+    root.baseLayer = Model.baseLayerIndex(parsed.layers, settings.baseLayer, root.visibleLayers)
+    if (root.layerIndex < 0 || root.layerIndex >= parsed.layers.length || root.visibleLayers.indexOf(root.layerIndex) < 0)
+      root.layerIndex = root.baseLayer
+    root.rebuild()
+  }
+
+  // ------------------------------------------------------------- building
+
+  function rebuild() {
+    var combos = []
+    root.binds.forEach(function(b) { if (combos.indexOf(b.mods) < 0) combos.push(b.mods) })
+    root.allCombos = Model.sortCombos(combos)
+    var theme = {}
+    for (var k in root.themeColors) theme[k] = root.themeColors[k]
+    if (!theme.accent) theme.accent = String(root.accent)
+    if (!theme.background) theme.background = String(Color.background)
+    root.comboColors = Model.assignComboColors(combos, theme)
+
+    if (!root.ready) { root.keys = []; root.listRows = []; return }
+    root.keys = Model.buildLayer(root.keymap, root.layerIndex, root.baseLayer, root.bindIndex)
+    root.rebuildList()
+  }
+
+  function rebuildList() {
+    var rows = []
+    var filter = root.heldMods
+    var shown = 0
+    root.keys.forEach(function(k) {
+      if (k.dimmed || !k.binds.length) return
+      var sorted = k.binds.slice().sort(function(a, b) { return Model.comboRank(a.mods) - Model.comboRank(b.mods) })
+      sorted.forEach(function(b) {
+        if (filter && b.mods !== filter) return
+        rows.push({ type: "bind", key: b.key, mods: b.mods, position: k.position, combo: Model.comboLabel(b.mods, b.key), description: b.description })
+        shown++
+      })
+    })
+    if (!shown) rows.push({ type: "empty", text: filter ? strings.t("noBindsFor").arg(Model.modsLabel(filter)) : strings.t("noBinds") })
+
+    var unreachable = Model.unreachableBinds(root.keymap, root.visibleLayers, root.binds)
+      .filter(function(b) { return !filter || b.mods === filter })
+      .sort(function(a, b) { return Model.comboRank(a.mods) - Model.comboRank(b.mods) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0) })
+    if (unreachable.length) {
+      rows.push({ type: "header", text: strings.t("notOnKeyboard") + "  ·  " + unreachable.length })
+      unreachable.forEach(function(b) {
+        rows.push({ type: "bind", key: b.key, mods: b.mods, position: -1, combo: Model.comboLabel(b.mods, b.key), description: b.description })
+      })
+    }
+    root.listRows = rows
+    root.scrollToSelection()
+  }
+
+  onHeldModsChanged: if (root.ready) root.rebuildList()
+  onLayerIndexChanged: if (root.ready) root.rebuild()
+
+  function setBinds(text) {
+    var parsed = Model.parseHyprBinds(text)
+    if (!parsed.length && root.binds.length) return
+    root.binds = parsed
+    root.bindIndex = Model.indexBinds(parsed)
+    root.rebuild()
+  }
+
+  // ---------------------------------------------------------------- input
+
+  function stepLayer(delta) {
+    if (!root.visibleLayers.length) return
+    var i = root.visibleLayers.indexOf(root.layerIndex)
+    root.selection = null
+    root.layerIndex = root.visibleLayers[(i + delta + root.visibleLayers.length) % root.visibleLayers.length]
+  }
+
+  function lookup(key, mods) {
+    if (!root.ready || !key) return
+    var found = Model.locateKey(root.keymap, root.visibleLayers, root.layerIndex, key)
+    var matches = Model.findBinds(root.binds, key, mods)
+    if (found && found.layer !== root.layerIndex) root.layerIndex = found.layer
+    root.selection = { key: key, mods: mods, positions: found ? found.positions : [], binds: matches, onBoard: !!found }
+    root.scrollToSelection()
+  }
+
+  function scrollToSelection() {
+    if (!root.selection) return
+    for (var i = 0; i < root.listRows.length; i++) {
+      var r = root.listRows[i]
+      if (r.type === "bind" && r.key === root.selection.key && r.mods === root.selection.mods) {
+        var index = i
+        Qt.callLater(function() { bindList.positionViewAtIndex(index, ListView.Center) })
+        return
+      }
+    }
+  }
+
+  function isModifierKey(event) {
+    return event.key === Qt.Key_Shift || event.key === Qt.Key_Control || event.key === Qt.Key_Alt
+        || event.key === Qt.Key_Meta || event.key === Qt.Key_Super_L || event.key === Qt.Key_Super_R
+        || event.key === Qt.Key_AltGr || event.key === Qt.Key_Hyper_L || event.key === Qt.Key_Hyper_R
+  }
+
+  function heldFrom(event, pressed) {
+    var mask = Model.maskFromQt(event.modifiers)
+    var own = Model.maskFromModifierKey(Model.canonicalFromKeycode(event.nativeScanCode))
+    return pressed ? (mask | own) : (mask & ~own)
+  }
+
+  function handleKey(event) {
+    var mods = Model.maskFromQt(event.modifiers)
+    if (root.choosingLayout) {
+      if (event.key === Qt.Key_Down || event.key === Qt.Key_Tab) root.layoutCursor = (root.layoutCursor + 1) % root.layoutIds.length
+      else if (event.key === Qt.Key_Up || event.key === Qt.Key_Backtab) root.layoutCursor = (root.layoutCursor - 1 + root.layoutIds.length) % root.layoutIds.length
+      else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) root.pickFile(root.layoutIds[root.layoutCursor])
+      else if (event.key === Qt.Key_Escape) root.choosingLayout = false
+      return
+    }
+    if (event.key === Qt.Key_Escape && !mods) { root.dismiss(); return }
+    if (event.key === Qt.Key_Q && mods === Model.MOD_SUPER) { root.dismiss(); return }
+    if ((event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) && (mods & Model.MOD_CTRL)) {
+      root.cycleBoard(event.key === Qt.Key_Backtab || (mods & Model.MOD_SHIFT) ? -1 : 1)
+      return
+    }
+    if (event.key === Qt.Key_Backtab) { root.stepLayer(-1); return }
+    if (event.key === Qt.Key_Tab && !mods) { root.stepLayer(1); return }
+    if (event.key === Qt.Key_Tab && mods === Model.MOD_SHIFT) { root.stepLayer(-1); return }
+    if (root.isModifierKey(event)) { root.heldMods = root.heldFrom(event, true); return }
+    if (event.isAutoRepeat) return
+    root.heldMods = mods
+    root.lookup(Model.canonicalFromQt(event.key, event.nativeScanCode), mods)
+  }
+
+  // ---------------------------------------------------------- custom file
+
+  function startFilePick() {
+    if (!root.layoutIds.length) return
+    root.layoutCursor = Math.max(0, root.layoutIds.indexOf(root.board ? root.board.layout : "corne-6col"))
+    root.choosingLayout = true
+  }
+
+  function pickFile(layoutId) {
+    root.choosingLayout = false
+    root.dismiss()
+    Quickshell.execDetached([root.helper, "pick", layoutId])
+  }
+
+  function reloadCustom() {
+    reloadProc.running = true
+  }
+
+  // ------------------------------------------------------------- sources
+
+  FileView {
+    id: settingsFile
+    path: root.configPath
+    printErrors: false
+    watchChanges: true
+    onFileChanged: reload()
+    onLoaded: {
+      try { root.settings = JSON.parse(text()) || {} } catch (e) { root.settings = {} }
+      root.keymapCache = ({})
+      if (root.opened) root.pickBoard()
+    }
+    onLoadFailed: root.settings = ({})
+  }
+
+  FileView {
+    id: stateFile
+    path: root.stateDir + "/state.json"
+    printErrors: false
+    onLoaded: {
+      try { root.savedState = JSON.parse(text()) || {} } catch (e) { root.savedState = {} }
+      if (root.opened) root.pickBoard()
+    }
+    onLoadFailed: root.savedState = ({})
+  }
+
+  FileView {
+    path: "/etc/hostname"
+    printErrors: false
+    onLoaded: root.hostname = text().trim()
+  }
+
+  FileView {
+    id: themeFile
+    path: root.themePath
+    printErrors: false
+    watchChanges: true
+    onFileChanged: reload()
+    onLoaded: { root.themeColors = Model.parseThemeColors(text()); root.rebuild() }
+  }
+
+  Process {
+    id: bindsProc
+    command: ["hyprctl", "binds", "-j"]
+    stdout: StdioCollector { waitForEnd: true; onStreamFinished: root.setBinds(text) }
+  }
+
+  Process {
+    id: layoutsProc
+    command: ["sh", "-c", 'for f in "$1"/layouts/*.json; do cat "$f"; printf "\\036"; done', "sh", root.pluginDir]
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: {
+        var found = {}
+        var ids = []
+        String(text).split("\u001e").forEach(function(chunk) {
+          if (!chunk.trim()) return
+          try {
+            var l = JSON.parse(chunk)
+            if (l && l.id && Array.isArray(l.keys)) { found[l.id] = l; ids.push(l.id) }
+          } catch (e) {}
+        })
+        root.layouts = found
+        root.layoutIds = ids
+        root.rebuild()
+      }
+    }
+  }
+
+  Process {
+    id: keymapProc
+    property string boardId: ""
+    stdout: StdioCollector { id: keymapOut; waitForEnd: true }
+    stderr: StdioCollector { id: keymapErr; waitForEnd: true }
+    onExited: function(exitCode) { root.keymapRead(keymapProc.boardId, exitCode, String(keymapOut.text || ""), String(keymapErr.text || "")) }
+  }
+
+  Process {
+    id: fetchProc
+    property string boardId: ""
+    onExited: if (root.opened && fetchProc.boardId === root.boardId) root.loadKeymap(false)
+  }
+
+  Process {
+    id: reloadProc
+    command: [root.helper, "reload"]
+    onExited: function(exitCode) {
+      var cache = {}
+      for (var k in root.keymapCache) if (k !== "custom") cache[k] = root.keymapCache[k]
+      root.keymapCache = cache
+      root.loadKeymap(false)
+    }
+  }
+
+  // ------------------------------------------------------------------- UI
+
+  PanelWindow {
+    id: panel
+    visible: root.opened
+    anchors { top: true; bottom: true; left: true; right: true }
+    color: "transparent"
+    WlrLayershell.namespace: "omarchy-key-visual"
+    WlrLayershell.layer: WlrLayer.Overlay
+    WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+    exclusionMode: ExclusionMode.Ignore
+
+    Rectangle { anchors.fill: parent; color: root.scrim }
+    MouseArea { anchors.fill: parent; onClicked: root.dismiss() }
+
+    BorderSurface {
+      id: card
+      width: Math.min(Style.space(1760), panel.width - Style.gapsOut * 8)
+      // Grows to fit the keyboard, so there is no dead space under it.
+      readonly property real wantUnit: Math.min((width - root.pad * 2) * 0.66 / (root.bounds.width + 0.2), Style.space(96))
+      readonly property real wantHeight: root.pad * 2 + header.height + Style.spacing.huge * 2 + Style.spacing.lg
+        + (root.bounds.height + 0.2) * wantUnit + legend.height + footer.height + Style.spacing.huge
+      height: Math.min(panel.height - Style.gapsOut * 8, Math.max(Style.space(520), wantHeight))
+      anchors.centerIn: parent
+      radius: root.cornerRadius
+      color: root.background
+      borderSpec: root.borderSpec
+      padding: root.pad
+
+      MouseArea { anchors.fill: parent; onClicked: keyCatcher.forceActiveFocus() }
+
+      Item {
+        id: keyCatcher
+        anchors.fill: parent
+        focus: true
+        Keys.priority: Keys.BeforeItem
+        Keys.onPressed: function(event) { root.handleKey(event); event.accepted = true }
+        Keys.onReleased: function(event) {
+          if (root.isModifierKey(event)) root.heldMods = root.heldFrom(event, false)
+          event.accepted = true
+        }
+      }
+
+      Item {
+        id: content
+        anchors.fill: parent
+        anchors.topMargin: card.contentTopInset
+        anchors.rightMargin: card.contentRightInset
+        anchors.bottomMargin: card.contentBottomInset
+        anchors.leftMargin: card.contentLeftInset
+
+        // ---------------------------------------------------------- header
+        Item {
+          id: header
+          anchors { left: parent.left; right: parent.right; top: parent.top }
+          height: Style.spacing.controlHeight + Style.space(4)
+
+          Row {
+            id: titleRow
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: Style.spacing.lg
+            Text {
+              textFormat: Text.PlainText
+              anchors.verticalCenter: parent.verticalCenter
+              text: "󰌌"
+              color: root.accent
+              font.family: root.fontFamily
+              font.pixelSize: Style.font.display
+            }
+            Text {
+              textFormat: Text.PlainText
+              anchors.verticalCenter: parent.verticalCenter
+              text: strings.t("title")
+              color: root.foreground
+              font.family: root.fontFamily
+              font.pixelSize: Style.font.heading
+              font.bold: true
+            }
+          }
+
+          Row {
+            id: layerTabs
+            anchors.left: titleRow.right
+            anchors.leftMargin: Style.spacing.huge * 2
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: Style.spacing.sm
+            Repeater {
+              model: root.ready ? root.visibleLayers : []
+              Pill {
+                required property var modelData
+                text: root.keymap.layers[modelData].label.replace(/_/g, " ")
+                active: modelData === root.layerIndex
+                onClicked: { root.selection = null; root.layerIndex = modelData }
+              }
+            }
+          }
+
+          Row {
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: Style.spacing.sm
+            Repeater {
+              model: root.boards
+              Pill {
+                required property var modelData
+                text: modelData.name
+                icon: modelData.kind === "file" ? "󰈔" : "󰌌"
+                active: modelData.id === root.boardId
+                onClicked: { root.manualBoardId = modelData.id; root.selectBoard(modelData.id); root.saveState({ board: modelData.id === "custom" ? "custom" : modelData.name }) }
+              }
+            }
+            Pill {
+              visible: root.board && root.board.kind === "file"
+              icon: "󰑓"
+              text: ""
+              tooltip: strings.t("reload")
+              onClicked: root.reloadCustom()
+            }
+            Pill {
+              text: strings.t("file")
+              icon: "󰈢"
+              subtle: true
+              active: root.choosingLayout
+              onClicked: root.startFilePick()
+            }
+          }
+        }
+
+        // -------------------------------------------------------- keyboard
+        Item {
+          id: boardArea
+          anchors { left: parent.left; top: header.bottom; bottom: footer.top; topMargin: Style.spacing.huge; bottomMargin: Style.spacing.lg }
+          width: parent.width * 0.66
+
+          readonly property real unit: root.ready
+            ? Math.min(width / (root.bounds.width + 0.2), (height - legend.height - Style.spacing.huge) / (root.bounds.height + 0.2))
+            : 60
+
+          Item {
+            id: keyboard
+            width: root.bounds.width * boardArea.unit
+            height: root.bounds.height * boardArea.unit
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: Math.max(0, (parent.height - legend.height - Style.spacing.huge - height) / 2)
+            visible: root.ready
+
+            Repeater {
+              model: root.ready ? root.keys : []
+              KeyCap {
+                required property var modelData
+                required property int index
+                info: modelData
+                geom: root.layout.keys[index] || ({ x: 0, y: 0, w: 1, h: 1, r: 0, rx: 0, ry: 0 })
+                unit: boardArea.unit
+                originX: root.bounds.x
+                originY: root.bounds.y
+                comboColors: root.comboColors
+                foreground: root.foreground
+                background: root.background
+                fontFamily: root.fontFamily
+                previewMask: root.heldMods && !root.selection ? root.heldMods : -1
+                selected: !!root.selection && root.selection.positions.indexOf(index) >= 0
+                faded: !!root.selection && root.selection.positions.length > 0 && root.selection.positions.indexOf(index) < 0
+                onHoverChanged: function(inside) {
+                  if (inside) root.hoverPosition = index
+                  else if (root.hoverPosition === index) root.hoverPosition = -1
+                }
+              }
+            }
+          }
+
+          Flow {
+            id: legend
+            anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+            spacing: Style.spacing.lg
+            visible: root.ready
+            Repeater {
+              model: root.allCombos
+              Row {
+                required property var modelData
+                spacing: Style.spacing.sm
+                opacity: !root.heldMods || root.heldMods === modelData ? 1 : 0.3
+                Rectangle {
+                  anchors.verticalCenter: parent.verticalCenter
+                  width: Style.space(10); height: width; radius: width / 2
+                  color: root.comboColors[modelData] || root.foreground
+                }
+                Text {
+                  textFormat: Text.PlainText
+                  text: Model.modsLabel(modelData)
+                  color: root.foreground
+                  opacity: 0.8
+                  font.family: root.fontFamily
+                  font.pixelSize: Style.font.bodySmall
+                }
+              }
+            }
+            Row {
+              spacing: Style.spacing.sm
+              Rectangle {
+                anchors.verticalCenter: parent.verticalCenter
+                width: Style.space(10); height: width; radius: Style.space(2)
+                color: "transparent"
+                border.width: 1
+                border.color: Util.alpha(root.foreground, 0.5)
+              }
+              Text {
+                textFormat: Text.PlainText
+                text: "free"
+                color: root.foreground
+                opacity: 0.6
+                font.family: root.fontFamily
+                font.pixelSize: Style.font.bodySmall
+              }
+            }
+          }
+
+          // Empty and error states.
+          Column {
+            anchors.centerIn: parent
+            width: parent.width * 0.8
+            spacing: Style.spacing.lg
+            visible: !root.ready
+            Text {
+              textFormat: Text.PlainText
+              width: parent.width
+              horizontalAlignment: Text.AlignHCenter
+              text: root.loadError || root.keyCountError ? "󰌐" : (root.loading ? "󰔟" : "󰌌")
+              color: root.loadError || root.keyCountError ? Color.urgent : root.accent
+              font.family: root.fontFamily
+              font.pixelSize: Style.font.displayLarge * 1.6
+            }
+            Text {
+              textFormat: Text.PlainText
+              width: parent.width
+              horizontalAlignment: Text.AlignHCenter
+              wrapMode: Text.Wrap
+              text: root.loadError || root.keyCountError || (root.loading || (root.board && !root.layout) ? strings.t("loading") : strings.t("noBoards"))
+              color: root.foreground
+              font.family: root.fontFamily
+              font.pixelSize: Style.font.title
+            }
+            Text {
+              textFormat: Text.PlainText
+              width: parent.width
+              horizontalAlignment: Text.AlignHCenter
+              wrapMode: Text.Wrap
+              visible: !root.board && !root.loading
+              text: strings.t("noBoardsHint")
+              color: root.foreground
+              opacity: 0.6
+              font.family: root.fontFamily
+              font.pixelSize: Style.font.body
+            }
+          }
+        }
+
+        // ---------------------------------------------------------- list
+        Rectangle {
+          id: side
+          anchors { right: parent.right; top: header.bottom; bottom: footer.top; topMargin: Style.spacing.huge; bottomMargin: Style.spacing.lg }
+          anchors.left: boardArea.right
+          anchors.leftMargin: Style.spacing.huge
+          radius: Math.max(root.cornerRadius, Style.space(6))
+          color: Util.alpha(root.foreground, 0.035)
+          border.width: 1
+          border.color: Util.alpha(root.foreground, 0.08)
+          clip: true
+
+          // Selected combo, big.
+          Rectangle {
+            id: detail
+            anchors { left: parent.left; right: parent.right; top: parent.top; margins: Style.spacing.lg }
+            height: detailColumn.implicitHeight + Style.spacing.xxl * 2
+            radius: Math.max(root.cornerRadius, Style.space(5))
+            readonly property string tint: root.selection && root.selection.binds.length ? (root.comboColors[root.selection.mods] || String(root.accent)) : String(root.foreground)
+            color: Util.alpha(tint, root.selection ? 0.12 : 0.04)
+            border.width: 1
+            border.color: Util.alpha(tint, root.selection ? 0.5 : 0.1)
+            Behavior on color { ColorAnimation { duration: Style.duration(110) } }
+
+            Column {
+              id: detailColumn
+              anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: Style.spacing.xxl; rightMargin: Style.spacing.xxl }
+              spacing: Style.spacing.sm
+              Text {
+                textFormat: Text.PlainText
+                width: parent.width
+                elide: Text.ElideRight
+                text: root.selection ? Model.comboLabel(root.selection.mods, root.selection.key)
+                    : (root.heldMods ? Model.modsLabel(root.heldMods) + " + …" : strings.t("pressAny"))
+                color: root.selection && root.selection.binds.length ? detail.tint : root.foreground
+                opacity: root.selection || root.heldMods ? 1 : 0.55
+                font.family: root.fontFamily
+                font.pixelSize: Style.font.display
+                font.bold: !!root.selection
+              }
+              Repeater {
+                model: root.selection ? root.selection.binds : []
+                Text {
+                  required property var modelData
+                  textFormat: Text.PlainText
+                  width: detailColumn.width
+                  wrapMode: Text.Wrap
+                  text: modelData.description
+                  color: root.foreground
+                  font.family: root.fontFamily
+                  font.pixelSize: Style.font.title
+                }
+              }
+              Text {
+                textFormat: Text.PlainText
+                width: parent.width
+                wrapMode: Text.Wrap
+                visible: !!root.selection && root.selection.binds.length === 0
+                text: root.selection ? (root.selection.onBoard ? strings.t("free").arg(Model.comboLabel(root.selection.mods, root.selection.key))
+                                                               : strings.t("notOnShownLayers").arg(Model.keyLabel(root.selection.key))) : ""
+                color: root.foreground
+                opacity: 0.75
+                font.family: root.fontFamily
+                font.pixelSize: Style.font.title
+              }
+              Text {
+                textFormat: Text.PlainText
+                width: parent.width
+                visible: !root.selection && !root.heldMods
+                text: strings.tn("binds", root.binds.length).arg(Commons.I18n.formatNumber(root.binds.length))
+                color: root.foreground
+                opacity: 0.45
+                font.family: root.fontFamily
+                font.pixelSize: Style.font.body
+              }
+            }
+          }
+
+          ListView {
+            id: bindList
+            anchors { left: parent.left; right: parent.right; top: detail.bottom; bottom: parent.bottom; margins: Style.spacing.lg; topMargin: Style.spacing.md }
+            clip: true
+            model: root.listRows
+            boundsBehavior: Flickable.StopAtBounds
+            spacing: Style.space(1)
+            highlightMoveDuration: 0
+            reuseItems: true
+
+            delegate: Item {
+              id: row
+              required property var modelData
+              required property int index
+              width: bindList.width
+              height: modelData.type === "header" ? Style.font.title + Style.spacing.huge * 1.6
+                    : Math.max(Style.spacing.popupRowHeight, rowText.implicitHeight + Style.spacing.md * 2)
+              readonly property bool isBind: modelData.type === "bind"
+              readonly property string tint: isBind ? (root.comboColors[modelData.mods] || String(root.foreground)) : String(root.foreground)
+              readonly property bool picked: isBind && !!root.selection && root.selection.key === modelData.key && root.selection.mods === modelData.mods
+              readonly property bool hoveredKey: isBind && modelData.position >= 0 && modelData.position === root.hoverPosition
+
+              Rectangle {
+                anchors.fill: parent
+                radius: Math.max(root.cornerRadius, Style.space(4))
+                visible: row.isBind
+                color: row.picked ? Util.alpha(row.tint, 0.2) : (row.hoveredKey || rowMouse.containsMouse ? Util.alpha(row.tint, 0.09) : "transparent")
+              }
+
+              Text {
+                textFormat: Text.PlainText
+                visible: row.modelData.type !== "bind"
+                anchors { left: parent.left; right: parent.right; bottom: parent.bottom; bottomMargin: Style.spacing.sm; leftMargin: Style.spacing.md }
+                text: row.modelData.text || ""
+                color: row.modelData.type === "header" ? root.accent : root.foreground
+                opacity: row.modelData.type === "header" ? 0.9 : 0.5
+                font.family: root.fontFamily
+                font.pixelSize: row.modelData.type === "header" ? Style.font.subtitle : Style.font.body
+                font.bold: row.modelData.type === "header"
+                font.capitalization: row.modelData.type === "header" ? Font.AllUppercase : Font.MixedCase
+                font.letterSpacing: row.modelData.type === "header" ? 1 : 0
+              }
+
+              Row {
+                visible: row.isBind
+                anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: Style.spacing.md; rightMargin: Style.spacing.md }
+                spacing: Style.spacing.lg
+                Rectangle {
+                  anchors.verticalCenter: parent.verticalCenter
+                  width: Style.space(4); height: Style.font.title; radius: width / 2
+                  color: row.tint
+                }
+                Text {
+                  id: comboText
+                  textFormat: Text.PlainText
+                  anchors.verticalCenter: parent.verticalCenter
+                  width: Math.min(implicitWidth, bindList.width * 0.46)
+                  elide: Text.ElideRight
+                  text: row.modelData.combo || ""
+                  color: row.tint
+                  font.family: root.fontFamily
+                  font.pixelSize: Style.font.body
+                  font.bold: true
+                }
+                Text {
+                  id: rowText
+                  textFormat: Text.PlainText
+                  anchors.verticalCenter: parent.verticalCenter
+                  width: parent.width - comboText.width - Style.space(4) - Style.spacing.lg * 2
+                  wrapMode: Text.Wrap
+                  maximumLineCount: 2
+                  elide: Text.ElideRight
+                  text: row.modelData.description || ""
+                  color: root.foreground
+                  opacity: 0.85
+                  font.family: root.fontFamily
+                  font.pixelSize: Style.font.body
+                }
+              }
+
+              MouseArea {
+                id: rowMouse
+                anchors.fill: parent
+                enabled: row.isBind
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: root.lookup(row.modelData.key, row.modelData.mods)
+              }
+            }
+          }
+        }
+
+        // ---------------------------------------------------------- footer
+        Row {
+          id: footer
+          anchors { left: parent.left; bottom: parent.bottom }
+          height: Style.font.body + Style.spacing.md * 2
+          spacing: Style.spacing.huge * 1.5
+          Repeater {
+            model: [
+              { k: "Tab", t: strings.t("hintLayers") },
+              { k: "Ctrl+Tab", t: strings.t("hintBoards") },
+              { k: "⌨", t: strings.t("hintPress") },
+              { k: "Esc", t: strings.t("hintClose") }
+            ]
+            Row {
+              required property var modelData
+              spacing: Style.spacing.md
+              anchors.verticalCenter: parent.verticalCenter
+              Rectangle {
+                anchors.verticalCenter: parent.verticalCenter
+                width: keyHint.implicitWidth + Style.spacing.lg * 2
+                height: keyHint.implicitHeight + Style.spacing.xs * 2
+                radius: Style.space(4)
+                color: Util.alpha(root.foreground, 0.07)
+                border.width: 1
+                border.color: Util.alpha(root.foreground, 0.15)
+                Text {
+                  id: keyHint
+                  textFormat: Text.PlainText
+                  anchors.centerIn: parent
+                  text: parent.parent.modelData.k
+                  color: root.foreground
+                  font.family: root.fontFamily
+                  font.pixelSize: Style.font.caption
+                }
+              }
+              Text {
+                textFormat: Text.PlainText
+                anchors.verticalCenter: parent.verticalCenter
+                text: parent.modelData.t
+                color: root.foreground
+                opacity: 0.55
+                font.family: root.fontFamily
+                font.pixelSize: Style.font.bodySmall
+              }
+            }
+          }
+        }
+
+        Text {
+          textFormat: Text.PlainText
+          anchors { right: parent.right; verticalCenter: footer.verticalCenter }
+          visible: !!root.board
+          text: root.board ? (root.board.kind === "git" ? root.board.branch + (root.layout ? "  ·  " + root.layout.name : "")
+                                                       : (root.board.source || "") + (root.layout ? "  ·  " + root.layout.name : "")) : ""
+          color: root.foreground
+          opacity: 0.4
+          elide: Text.ElideLeft
+          width: Math.min(implicitWidth, parent.width - footer.width - Style.spacing.huge)
+          horizontalAlignment: Text.AlignRight
+          font.family: root.fontFamily
+          font.pixelSize: Style.font.caption
+        }
+
+        // ------------------------------------------------ layout chooser
+        Rectangle {
+          anchors.fill: parent
+          visible: root.choosingLayout
+          color: Util.alpha(root.background, 0.82)
+          radius: root.cornerRadius
+          MouseArea { anchors.fill: parent; onClicked: root.choosingLayout = false }
+
+          Rectangle {
+            anchors.centerIn: parent
+            width: Math.min(parent.width * 0.6, Style.space(440))
+            height: chooser.implicitHeight + Style.spacing.huge * 2
+            radius: Math.max(root.cornerRadius, Style.space(6))
+            color: root.background
+            border.width: 1
+            border.color: Util.alpha(root.accent, 0.6)
+            MouseArea { anchors.fill: parent }
+
+            Column {
+              id: chooser
+              anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: Style.spacing.huge }
+              spacing: Style.spacing.md
+              Text {
+                textFormat: Text.PlainText
+                width: parent.width
+                wrapMode: Text.Wrap
+                text: strings.t("pickLayout")
+                color: root.foreground
+                font.family: root.fontFamily
+                font.pixelSize: Style.font.heading
+                font.bold: true
+              }
+              Text {
+                textFormat: Text.PlainText
+                width: parent.width
+                wrapMode: Text.Wrap
+                text: strings.t("pickLayoutHint")
+                color: root.foreground
+                opacity: 0.6
+                font.family: root.fontFamily
+                font.pixelSize: Style.font.body
+              }
+              Item { width: 1; height: Style.spacing.sm }
+              Repeater {
+                model: root.layoutIds
+                Rectangle {
+                  required property var modelData
+                  required property int index
+                  width: chooser.width
+                  height: Style.spacing.popupRowHeight + Style.spacing.md
+                  radius: Math.max(root.cornerRadius, Style.space(4))
+                  readonly property bool current: index === root.layoutCursor
+                  color: current ? Util.alpha(root.accent, 0.16) : (pickMouse.containsMouse ? Util.alpha(root.foreground, 0.06) : "transparent")
+                  border.width: current ? 1 : 0
+                  border.color: Util.alpha(root.accent, 0.6)
+                  Text {
+                    textFormat: Text.PlainText
+                    anchors { left: parent.left; verticalCenter: parent.verticalCenter; leftMargin: Style.spacing.xxl }
+                    text: root.layouts[modelData] ? root.layouts[modelData].name : modelData
+                    color: parent.current ? root.accent : root.foreground
+                    font.family: root.fontFamily
+                    font.pixelSize: Style.font.title
+                  }
+                  Text {
+                    textFormat: Text.PlainText
+                    anchors { right: parent.right; verticalCenter: parent.verticalCenter; rightMargin: Style.spacing.xxl }
+                    text: root.layouts[modelData] ? root.layouts[modelData].keyCount + " keys" : ""
+                    color: root.foreground
+                    opacity: 0.5
+                    font.family: root.fontFamily
+                    font.pixelSize: Style.font.body
+                  }
+                  MouseArea {
+                    id: pickMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onContainsMouseChanged: if (containsMouse) root.layoutCursor = index
+                    onClicked: root.pickFile(modelData)
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // Small rounded toggle used for layers, boards and actions.
+  component Pill: Rectangle {
+    id: pill
+    property string text: ""
+    property string icon: ""
+    property string tooltip: ""
+    property bool active: false
+    property bool subtle: false
+    signal clicked()
+    height: Style.spacing.controlHeight
+    width: pillRow.implicitWidth + Style.spacing.controlPaddingX * 2
+    radius: height / 2
+    color: active ? Util.alpha(root.accent, 0.18) : (pillMouse.containsMouse ? Util.alpha(root.foreground, 0.08) : (subtle ? "transparent" : Util.alpha(root.foreground, 0.035)))
+    border.width: 1
+    border.color: active ? Util.alpha(root.accent, 0.75) : Util.alpha(root.foreground, subtle ? 0.2 : 0.1)
+    Behavior on color { ColorAnimation { duration: Style.duration(100) } }
+    Row {
+      id: pillRow
+      anchors.centerIn: parent
+      spacing: Style.spacing.md
+      Text {
+        textFormat: Text.PlainText
+        visible: pill.icon.length > 0
+        anchors.verticalCenter: parent.verticalCenter
+        text: pill.icon
+        color: pill.active ? root.accent : root.foreground
+        opacity: pill.active ? 1 : 0.7
+        font.family: root.fontFamily
+        font.pixelSize: Style.font.subtitle
+      }
+      Text {
+        textFormat: Text.PlainText
+        visible: pill.text.length > 0
+        anchors.verticalCenter: parent.verticalCenter
+        text: pill.text
+        color: pill.active ? root.accent : root.foreground
+        opacity: pill.active ? 1 : 0.75
+        font.family: root.fontFamily
+        font.pixelSize: Style.font.body
+        font.bold: pill.active
+      }
+    }
+    MouseArea {
+      id: pillMouse
+      anchors.fill: parent
+      hoverEnabled: true
+      cursorShape: Qt.PointingHandCursor
+      onClicked: pill.clicked()
+    }
+  }
+}

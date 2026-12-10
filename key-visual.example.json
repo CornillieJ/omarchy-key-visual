@@ -1,0 +1,11 @@
+{
+  "repo": "~/src/zmk-config",
+  "remote": "origin",
+  "keymapPath": "config/corne.keymap",
+  "baseLayer": "default_layer",
+  "hiddenLayers": ["gaming"],
+  "boards": [
+    { "name": "home", "branch": "main", "layout": "corne-6col", "hosts": ["my-desktop"] },
+    { "name": "work", "branch": "work", "layout": "corne-6col", "hosts": ["my-laptop"] }
+  ]
+}

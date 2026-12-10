@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+# Helper for the Key Visual plugin: Hyprland mode switching, reading keymaps
+# from git, and picking a custom keymap file.
+set -uo pipefail
+
+PLUGIN_ID="jeffrey.key-visual"
+SUBMAP="key-visual"
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/key-visual"
+STATE_FILE="$STATE_DIR/state.json"
+CUSTOM_COPY="$STATE_DIR/custom.keymap"
+
+usage() {
+  cat <<EOF
+Usage: key-visual <command>
+
+  open                  Reset the Hyprland mode, then toggle the window (menu entry)
+  enter                 Switch Hyprland into the key-visual mode (only Esc and SUPER+Q act)
+  leave                 Switch Hyprland back to normal binds
+  keymap <repo> <ref> <path>
+                        Print a keymap file from a git ref
+  fetch <repo> <remote> Fetch the remote, quietly, with a timeout
+  pick <layout-id>      Choose a .keymap file, copy it, and reopen the window
+  reload                Copy the chosen custom keymap again from where it came from
+EOF
+}
+
+leave() {
+  [[ "$(hyprctl submap 2>/dev/null)" == "$SUBMAP" ]] && hyprctl eval 'hl.dispatch(hl.dsp.submap("reset"))' >/dev/null
+  return 0
+}
+
+# Esc and SUPER+Q reset the mode in Hyprland itself, so a crashed shell can
+# never leave the keyboard without binds.
+enter() {
+  hyprctl eval "
+    if not key_visual_submap_defined then
+      hl.define_submap('$SUBMAP', function()
+        local function close()
+          hl.dispatch(hl.dsp.submap('reset'))
+          hl.exec_cmd('omarchy-shell shell hide $PLUGIN_ID')
+        end
+        hl.bind('ESCAPE', close, { description = 'Close Key Visual' })
+        hl.bind('SUPER + Q', close, { description = 'Close Key Visual' })
+      end)
+      key_visual_submap_defined = true
+    end
+    hl.dispatch(hl.dsp.submap('$SUBMAP'))
+  " >/dev/null
+}
+
+write_state() {
+  mkdir -p "$STATE_DIR"
+  local current='{}'
+  [[ -s "$STATE_FILE" ]] && current=$(cat "$STATE_FILE")
+  jq "$@" <<<"$current" >"$STATE_FILE.tmp" && mv "$STATE_FILE.tmp" "$STATE_FILE"
+}
+
+pick() {
+  local layout="${1:?layout id needed}" file
+  file=$(omarchy-file-select --title "Pick a ZMK keymap" --extensions "keymap") || { reopen; return 0; }
+  [[ -f "$file" ]] || { reopen; return 0; }
+  mkdir -p "$STATE_DIR"
+  cp -- "$file" "$CUSTOM_COPY"
+  write_state --arg layout "$layout" --arg source "$file" --arg name "$(basename "$file" .keymap)" \
+    '.custom = { layout: $layout, source: $source, name: $name } | .board = "custom" | .pickedAt = now'
+  reopen
+}
+
+reload() {
+  local source
+  source=$(jq -r '.custom.source // empty' "$STATE_FILE" 2>/dev/null)
+  [[ -n "$source" && -f "$source" ]] || { echo "source keymap not found: ${source:-none}" >&2; exit 1; }
+  cp -- "$source" "$CUSTOM_COPY"
+}
+
+reopen() {
+  omarchy-shell shell toggle "$PLUGIN_ID" >/dev/null 2>&1
+}
+
+case "${1:-}" in
+  open) leave; omarchy-shell shell toggle "$PLUGIN_ID" >/dev/null ;;
+  enter) enter ;;
+  leave) leave ;;
+  keymap) git -C "${2/#\~/$HOME}" show "$3:$4" ;;
+  fetch) timeout 20 git -C "${2/#\~/$HOME}" fetch --quiet "$3" 2>/dev/null; true ;;
+  pick) shift; pick "$@" ;;
+  reload) reload ;;
+  -h|--help|help) usage ;;
+  *) usage >&2; exit 1 ;;
+esac

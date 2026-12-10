@@ -1,0 +1,27 @@
+{
+  "title": "Keybinds",
+  "file": "File…",
+  "reload": "Reload from source",
+  "pickLayout": "Which keyboard is this keymap for?",
+  "pickLayoutHint": "Pick one, then choose the .keymap file",
+  "cancel": "Cancel",
+  "notOnKeyboard": "Not on your keyboard",
+  "noBinds": "No binds on this layer",
+  "noBindsFor": "No %1 binds on this layer",
+  "free": "%1 is free",
+  "notOnShownLayers": "%1 is not on a shown layer",
+  "loading": "Reading your keymap…",
+  "noBoards": "No keymap yet",
+  "noBoardsHint": "Pick File… to load a ZMK .keymap, or add boards to ~/.config/omarchy/key-visual.json",
+  "keyCountMismatch": "This keymap has %1 keys per layer, %2 has %3",
+  "readFailed": "Could not read the keymap: %1",
+  "hintLayers": "layers",
+  "hintBoards": "board",
+  "hintPress": "press any combo to look it up",
+  "hintClose": "close",
+  "pressAny": "Press a combo",
+  "binds": {
+    "one": "%1 bind",
+    "other": "%1 binds"
+  }
+}
