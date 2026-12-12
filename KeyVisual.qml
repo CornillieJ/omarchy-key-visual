@@ -272,7 +272,17 @@ Item {
     for (var k in savedState) next[k] = savedState[k]
     for (var p in patch) next[p] = patch[p]
     root.savedState = next
-    Quickshell.execDetached(["sh", "-c", 'mkdir -p "$1" && printf "%s" "$2" > "$1/state.json"', "sh", root.stateDir, JSON.stringify(next)])
+    root.pendingState = JSON.stringify(next)
+    root.writeState()
+  }
+
+  // One save at a time, so an older save can never finish after a newer one.
+  property string pendingState: ""
+  function writeState() {
+    if (stateWriter.running || root.pendingState === "") return
+    stateWriter.command = [root.helper, "save-state", root.pendingState]
+    root.pendingState = ""
+    stateWriter.running = true
   }
 
   // -------------------------------------------------------------- keymaps
@@ -947,6 +957,11 @@ Item {
     watchChanges: true
     onFileChanged: reload()
     onLoaded: { root.themeColors = Model.parseThemeColors(text()); root.rebuild() }
+  }
+
+  Process {
+    id: stateWriter
+    onExited: root.writeState()
   }
 
   Process {

@@ -166,6 +166,7 @@ Run the tests with:
 
 ```sh
 node --test tests/
+tests/helper.test.sh
 ```
 
 `Model.js` holds all the logic (keymap parsing, key names, bind matching, colours) and has no Qt dependencies, so it runs under node.

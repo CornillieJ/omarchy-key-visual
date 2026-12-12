@@ -28,6 +28,7 @@ Usage: key-visual <command>
   fetch <repo> <remote> Fetch the remote, quietly, with a timeout
   pick <layout-id>      Choose a .keymap file, copy it, and reopen the window
   reload                Copy the chosen custom keymap again from where it came from
+  save-state <json>     Replace the saved state with a JSON object
 EOF
 }
 
@@ -62,11 +63,36 @@ enter() {
   " >/dev/null
 }
 
-write_state() {
+# Writes go to a fresh temporary file that is renamed over the target, so a
+# symlink planted at the target is replaced, never written through. The lock
+# keeps the window's saves and the helper's from losing each other's changes.
+lock_state() {
   mkdir -p "$STATE_DIR"
-  local current='{}'
-  [[ -s "$STATE_FILE" ]] && current=$(cat "$STATE_FILE")
-  jq "$@" <<<"$current" >"$STATE_FILE.tmp" && mv "$STATE_FILE.tmp" "$STATE_FILE"
+  exec 9>>"$STATE_DIR/.lock"
+  flock 9
+}
+
+replace_file() {
+  local target=$1 tmp
+  tmp=$(mktemp "$STATE_DIR/.${target##*/}.XXXXXX") || return 1
+  if cat >"$tmp" && mv -f -- "$tmp" "$target"; then return 0; fi
+  rm -f -- "$tmp"
+  return 1
+}
+
+write_state() {
+  lock_state
+  local current='{}' next
+  [[ -f "$STATE_FILE" && ! -L "$STATE_FILE" && -s "$STATE_FILE" ]] && current=$(cat "$STATE_FILE")
+  jq -e 'type == "object"' >/dev/null 2>&1 <<<"$current" || current='{}'
+  next=$(jq "$@" <<<"$current") || return 1
+  replace_file "$STATE_FILE" <<<"$next"
+}
+
+save_state() {
+  jq -e 'type == "object"' >/dev/null 2>&1 <<<"${1:-}" || { echo "save-state needs a JSON object" >&2; exit 1; }
+  lock_state
+  replace_file "$STATE_FILE" <<<"$1"
 }
 
 pick() {
@@ -74,7 +100,7 @@ pick() {
   file=$(omarchy-file-select --title "Pick a ZMK keymap" --extensions "keymap") || { reopen; return 0; }
   [[ -f "$file" ]] || { reopen; return 0; }
   mkdir -p "$STATE_DIR"
-  cp -- "$file" "$CUSTOM_COPY"
+  replace_file "$CUSTOM_COPY" <"$file" || { reopen; return 0; }
   write_state --arg layout "$layout" --arg source "$file" --arg name "$(basename "$file" .keymap)" \
     '.custom = { layout: $layout, source: $source, name: $name } | .board = "custom" | .pickedAt = now'
   reopen
@@ -84,7 +110,8 @@ reload() {
   local source
   source=$(jq -r '.custom.source // empty' "$STATE_FILE" 2>/dev/null)
   [[ -n "$source" && -f "$source" ]] || { echo "source keymap not found: ${source:-none}" >&2; exit 1; }
-  cp -- "$source" "$CUSTOM_COPY"
+  mkdir -p "$STATE_DIR"
+  replace_file "$CUSTOM_COPY" <"$source"
 }
 
 reopen() {
@@ -107,6 +134,7 @@ case "${1:-}" in
   fetch) timeout 20 git -C "${2/#\~/$HOME}" fetch --quiet "$3" 2>/dev/null; true ;;
   pick) shift; pick "$@" ;;
   reload) reload ;;
+  save-state) save_state "${2:-}" ;;
   -h|--help|help) usage ;;
   *) usage >&2; exit 1 ;;
 esac
