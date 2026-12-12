@@ -272,16 +272,21 @@ Item {
     for (var k in savedState) next[k] = savedState[k]
     for (var p in patch) next[p] = patch[p]
     root.savedState = next
-    root.pendingState = JSON.stringify(next)
+    // Only the changed keys go out: the helper merges them into the file as
+    // it is then, so a change the helper made meanwhile isn't overwritten.
+    var pending = {}
+    for (var q in root.pendingState) pending[q] = root.pendingState[q]
+    for (var c in patch) pending[c] = patch[c]
+    root.pendingState = pending
     root.writeState()
   }
 
-  // One save at a time, so an older save can never finish after a newer one.
-  property string pendingState: ""
+  // One save at a time, so an older change can never land after a newer one.
+  property var pendingState: ({})
   function writeState() {
-    if (stateWriter.running || root.pendingState === "") return
-    stateWriter.command = [root.helper, "save-state", root.pendingState]
-    root.pendingState = ""
+    if (stateWriter.running || Object.keys(root.pendingState).length === 0) return
+    stateWriter.command = [root.helper, "save-state", JSON.stringify(root.pendingState)]
+    root.pendingState = {}
     stateWriter.running = true
   }
 
